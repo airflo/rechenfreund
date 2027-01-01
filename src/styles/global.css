@@ -997,28 +997,44 @@ dialog.confirm-dialog::backdrop {
   flex: 0 1 auto;
 }
 
-/* Companion animations: strictly opt-in under prefers-reduced-motion: no-preference */
+/* Companion & feedback animations: default static, opt-in via .motion-enabled
+   (respects OS prefers-reduced-motion by default while still honoring manual override) */
 .companion-svg {
   display: block;
   flex-shrink: 0;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .motion-enabled .companion-svg--happy {
-    animation: companion-hop 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
+.motion-enabled .companion-svg--happy {
+  animation: companion-hop 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
 
-  .motion-enabled .companion-svg--celebrate {
-    animation: companion-hop 650ms cubic-bezier(0.34, 1.56, 0.64, 1) 2;
-  }
+.motion-enabled .companion-svg--celebrate {
+  animation: companion-hop 650ms cubic-bezier(0.34, 1.56, 0.64, 1) 2;
+}
 
-  .motion-enabled .companion-svg--encourage {
-    animation: companion-nod 420ms ease-in-out;
-  }
+.motion-enabled .companion-svg--encourage {
+  animation: companion-nod 420ms ease-in-out;
+}
 
-  .motion-enabled .task-card--gentle-wiggle {
-    animation: gentle-wiggle 360ms ease-in-out;
-  }
+.motion-enabled .task-card--gentle-wiggle {
+  animation: gentle-wiggle 360ms ease-in-out;
+}
+
+/* Under reduced motion, keep non-motion color/border feedback while removing spatial movement */
+.motion-reduced .icon-btn:active,
+.motion-reduced .btn-primary:active,
+.motion-reduced .module-card:active,
+.motion-reduced .keypad__key:active,
+.motion-reduced .onboarding-companion-card:active {
+  transform: none;
+}
+
+.motion-reduced .round-dot {
+  transition: background-color 140ms ease;
+}
+
+.motion-reduced .onboarding-dot {
+  transition: background-color 140ms ease;
 }
 
 @keyframes companion-hop {

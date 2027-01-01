@@ -31,6 +31,7 @@ import {
   TrainingSession,
 } from './storage/schema';
 import { isResumablePracticeState } from './utils/activePractice';
+import { resolveReducedMotion } from './utils/motionPreference';
 import {
   AppRoute,
   buildHistoryUrl,
@@ -44,6 +45,7 @@ import {
   routeToHash,
 } from './utils/router';
 import { useScrollToTop } from './utils/useScrollToTop';
+import { useSystemReducedMotion } from './utils/useSystemReducedMotion';
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>(() => {
@@ -82,6 +84,7 @@ export function App() {
   const entriesByIndexRef = useRef<Map<number, string>>(new Map());
 
   const appUpdate = useAppUpdate();
+  const systemReducedMotion = useSystemReducedMotion();
 
   const clearExitFallbackTimer = useCallback(() => {
     if (exitFallbackTimerRef.current !== null) {
@@ -515,15 +518,23 @@ export function App() {
       : getRouteDocumentTitle(route);
   }, [route, showOnboarding]);
 
+  const effectiveReducedMotion = resolveReducedMotion(preferences, systemReducedMotion);
+  const effectivePreferences: AppPreferences = {
+    ...preferences,
+    reducedMotion: effectiveReducedMotion,
+  };
+  const motionShellClass = effectiveReducedMotion ? 'motion-reduced' : 'motion-enabled';
+  const motionAttr = effectiveReducedMotion ? 'reduced' : 'full';
+
   if (!prefsLoaded) {
-    return <div className="app-shell" />;
+    return <div className={`app-shell ${motionShellClass}`} data-motion={motionAttr} />;
   }
 
   if (showOnboarding) {
     return (
-      <div className={`app-shell ${preferences.reducedMotion ? '' : 'motion-enabled'}`}>
+      <div className={`app-shell ${motionShellClass}`} data-motion={motionAttr}>
         <OnboardingView
-          preferences={preferences}
+          preferences={effectivePreferences}
           onSelectCompanion={(companion) => handleUpdatePreferences({ companion })}
           onFinish={() => {
             handleUpdatePreferences({ onboardingCompleted: true });
@@ -537,9 +548,7 @@ export function App() {
   }
 
   return (
-    <div
-      className={`app-shell ${preferences.reducedMotion ? '' : 'motion-enabled'}`}
-    >
+    <div className={`app-shell ${motionShellClass}`} data-motion={motionAttr}>
       <UpdateBanner
         visible={showUpdateBanner}
         onUpdate={() => void appUpdate.applyUpdate()}
@@ -555,7 +564,7 @@ export function App() {
           autoStart={route.autoStart}
           resumeOnMount={route.resumeActive}
           activePractice={activePractice}
-          preferences={preferences}
+          preferences={effectivePreferences}
           onToggleSound={() =>
             handleUpdatePreferences({ soundEnabled: !preferences.soundEnabled })
           }
@@ -600,7 +609,7 @@ export function App() {
 
       {route.type === 'learn' && route.moduleId === 'learn-einmaleins' && (
         <LearnEinmaleinsView
-          preferences={preferences}
+          preferences={effectivePreferences}
           selectedRowNumber={route.row ?? null}
           onSelectRow={(row) => {
             if (row === null) {
@@ -625,7 +634,7 @@ export function App() {
 
       {route.type === 'learn' && route.moduleId === 'learn-verliebte-zahlen' && (
         <LearnVerliebteZahlenView
-          preferences={preferences}
+          preferences={effectivePreferences}
           onExit={() => goBackOrNavigate(HOME_ROUTE)}
           onDataChanged={handleDataChanged}
         />
@@ -696,6 +705,7 @@ export function App() {
           {route.tab === 'settings' && (
             <SettingsView
               preferences={preferences}
+              systemReducedMotion={systemReducedMotion}
               appUpdate={appUpdate}
               onUpdatePreferences={handleUpdatePreferences}
               onReplayOnboarding={() => navigateTo({ type: 'onboarding' })}

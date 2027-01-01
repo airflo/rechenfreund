@@ -8,11 +8,17 @@ import {
   FEEDBACK_ADVANCE_OPTIONS,
 } from '../utils/feedbackTiming';
 import { COMPANION_INFO } from '../utils/messages';
+import {
+  describeMotionPreference,
+  getNormalizedMotionPreference,
+  MOTION_PREFERENCE_OPTIONS,
+} from '../utils/motionPreference';
 import { AnimalCompanion } from './AnimalCompanion';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface SettingsViewProps {
   preferences: AppPreferences;
+  systemReducedMotion: boolean;
   appUpdate: AppUpdateState;
   onUpdatePreferences: (patch: Partial<AppPreferences>) => void;
   onReplayOnboarding: () => void;
@@ -23,6 +29,7 @@ const COMPANION_IDS: CompanionId[] = ['fox', 'owl', 'hedgehog', 'panda', 'otter'
 
 export function SettingsView({
   preferences,
+  systemReducedMotion,
   appUpdate,
   onUpdatePreferences,
   onReplayOnboarding,
@@ -30,6 +37,7 @@ export function SettingsView({
 }: SettingsViewProps) {
   const [moduleToReset, setModuleToReset] = useState<{ id: string; title: string } | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const activeMotionMode = getNormalizedMotionPreference(preferences);
 
   const formattedBuildDate = appUpdate.buildTime
     ? new Intl.DateTimeFormat('de-DE', {
@@ -92,23 +100,45 @@ export function SettingsView({
         </div>
 
         <div className="option-group">
-          <span className="option-group__label">Klänge &amp; Bewegung</span>
+          <span className="option-group__label">Klänge</span>
           <div className="chip-row">
             <button
               type="button"
               className={`chip ${preferences.soundEnabled ? 'chip--active' : ''}`}
+              aria-pressed={preferences.soundEnabled}
               onClick={() => onUpdatePreferences({ soundEnabled: !preferences.soundEnabled })}
             >
               {preferences.soundEnabled ? '🔊 Klänge an' : '🔇 Klänge aus'}
             </button>
-            <button
-              type="button"
-              className={`chip ${!preferences.reducedMotion ? 'chip--active' : ''}`}
-              onClick={() => onUpdatePreferences({ reducedMotion: !preferences.reducedMotion })}
-            >
-              {preferences.reducedMotion ? '✨ Animationen ruhig' : '✨ Animationen an'}
-            </button>
           </div>
+        </div>
+
+        <div className="option-group">
+          <span className="option-group__label">Animationen &amp; Bewegung</span>
+          <div className="chip-row" role="group" aria-label="Animationen & Bewegung">
+            {MOTION_PREFERENCE_OPTIONS.map((opt) => {
+              const active = activeMotionMode === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`chip ${active ? 'chip--active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() =>
+                    onUpdatePreferences({
+                      motionPreference: opt.value,
+                      reducedMotion: opt.value === 'reduced',
+                    })
+                  }
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="option-group__hint">
+            {describeMotionPreference(activeMotionMode, systemReducedMotion)}
+          </p>
         </div>
 
         <div className="option-group">
