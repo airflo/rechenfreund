@@ -30,7 +30,6 @@ export function FireworksOverlay({
 
   useEffect(() => {
     if (burstKey === 0 || disabled) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;

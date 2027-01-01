@@ -4,9 +4,13 @@ export type CompanionId = 'fox' | 'owl' | 'hedgehog' | 'panda' | 'otter';
 
 export type FeedbackAdvanceMode = 'standard' | 'longer' | 'manual';
 
+export type MotionPreference = 'system' | 'reduced' | 'full';
+
 export interface AppPreferences {
   soundEnabled: boolean;
+  /** Legacy boolean kept in sync for backwards compatibility; prefer motionPreference */
   reducedMotion: boolean;
+  motionPreference?: MotionPreference;
   companion: CompanionId;
   onboardingCompleted: boolean;
   feedbackAdvanceMode: FeedbackAdvanceMode;
@@ -15,6 +19,7 @@ export interface AppPreferences {
 export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   soundEnabled: true,
   reducedMotion: false,
+  motionPreference: 'system',
   companion: 'fox',
   onboardingCompleted: false,
   feedbackAdvanceMode: 'standard',
