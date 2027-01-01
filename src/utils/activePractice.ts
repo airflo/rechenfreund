@@ -1,5 +1,6 @@
 import { getPracticeModule } from '../modules/registry';
 import { ActivePracticeState, AttemptOutcomeKind } from '../storage/schema';
+import { formatCount } from './pluralize';
 
 export interface ActivePracticeSummary {
   moduleId: string;
@@ -71,9 +72,9 @@ export function describeActivePracticeProgress(
   const headline = isRound
     ? `Weiter geht’s bei Aufgabe ${currentStep} von ${normalized.roundSize}`
     : state.solvedCount > 0
-      ? `Weiter geht’s nach ${state.solvedCount} ${state.solvedCount === 1 ? 'gelösten Aufgabe' : 'gelösten Aufgaben'}`
+      ? `Weiter geht’s nach ${formatCount(state.solvedCount, 'gelösten Aufgabe', 'gelösten Aufgaben')}`
       : revealedCount > 0
-        ? `Weiter geht’s beim freien Üben (${revealedCount} ${revealedCount === 1 ? 'Lösung' : 'Lösungen'} angesehen)`
+        ? `Weiter geht’s beim freien Üben (${formatCount(revealedCount, 'Lösung', 'Lösungen')} angesehen)`
         : 'Weiter geht’s beim freien Üben';
 
   return {

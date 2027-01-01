@@ -9,6 +9,7 @@ import {
 } from '../storage/schema';
 import { describeActivePracticeProgress } from '../utils/activePractice';
 import { COMPANION_INFO } from '../utils/messages';
+import { describeTopicCardBadge } from '../utils/topicBadge';
 import { AnimalCompanion } from './AnimalCompanion';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -131,22 +132,19 @@ export function HomeView({
             const mastered = getMasteredCount(mod.id);
             const revealedOnly = getRevealedOnlyCount(mod.id);
             const solvedCards = total - revealedOnly;
+            const hasActivePractice = activePractice?.moduleId === mod.id;
             const badgeClass =
               mastered > 0
                 ? 'module-card__badge--done'
                 : solvedCards === 0 && revealedOnly > 0
                   ? 'module-card__badge--review'
                   : '';
-            const badgeText =
-              total === 0
-                ? 'Neu starten'
-                : mastered > 0
-                  ? `${mastered} schon sicher`
-                  : solvedCards > 0
-                    ? revealedOnly > 0
-                      ? `${solvedCards} geübt · ${revealedOnly} zum Wiederholen`
-                      : `${solvedCards} im Zettelkasten`
-                    : `${revealedOnly} zum Wiederholen`;
+            const badgeText = describeTopicCardBadge({
+              totalCards: total,
+              masteredCards: mastered,
+              revealedOnlyCards: revealedOnly,
+              hasActivePractice,
+            });
             return (
               <button
                 key={mod.id}

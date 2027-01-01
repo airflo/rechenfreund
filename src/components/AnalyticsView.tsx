@@ -8,6 +8,7 @@ import {
 import { getModuleTitle } from '../modules/registry';
 import { deleteTrainingSession } from '../storage/repository';
 import { AttemptRecord, LearningUnitProgress, LeitnerCard, TrainingSession } from '../storage/schema';
+import { formatCount, pluralize } from '../utils/pluralize';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface AnalyticsViewProps {
@@ -28,16 +29,14 @@ function formatSessionBreakdown(
 ): string {
   const parts: string[] = [];
   if (solvedTotal > 0) {
-    const base = `${solvedTotal} ${solvedTotal === 1 ? 'Aufgabe' : 'Aufgaben'} gelöst`;
+    const base = `${formatCount(solvedTotal, 'Aufgabe', 'Aufgaben')} gelöst`;
     parts.push(solvedWithHint > 0 ? `${base} (${solvedWithHint} mit Tipp)` : base);
   }
   if (revealedSolution > 0) {
-    parts.push(
-      `${revealedSolution} ${revealedSolution === 1 ? 'Lösung' : 'Lösungen'} angesehen`,
-    );
+    parts.push(`${formatCount(revealedSolution, 'Lösung', 'Lösungen')} angesehen`);
   }
   if (parts.length === 0) {
-    return '0 Aufgaben gelöst';
+    return `${formatCount(0, 'Aufgabe', 'Aufgaben')} gelöst`;
   }
   return parts.join(' · ');
 }
@@ -95,7 +94,7 @@ export function AnalyticsView({
         <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
           <div className="box-bar" style={{ flex: 1 }}>
             <span className="box-bar__count">{totalSolved}</span>
-            <span>{totalSolved === 1 ? 'Aufgabe gelöst' : 'Aufgaben gelöst'}</span>
+            <span>{pluralize(totalSolved, 'Aufgabe gelöst', 'Aufgaben gelöst')}</span>
             {outcomeSummary.solvedWithHint > 0 && (
               <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                 inkl. {outcomeSummary.solvedWithHint} mit Tipp
@@ -104,7 +103,7 @@ export function AnalyticsView({
           </div>
           <div className="box-bar" style={{ flex: 1 }}>
             <span className="box-bar__count">{sessions.length}</span>
-            <span>{sessions.length === 1 ? 'Übungsrunde' : 'Übungsrunden'}</span>
+            <span>{pluralize(sessions.length, 'Übungsrunde', 'Übungsrunden')}</span>
           </div>
           <div className="box-bar" style={{ flex: 1 }}>
             <span className="box-bar__count">{completedLearnUnits}</span>
@@ -124,7 +123,13 @@ export function AnalyticsView({
             </div>
             <div className="outcome-pill outcome-pill--revealed">
               <span className="outcome-pill__count">{outcomeSummary.revealedSolution}</span>
-              <span>Lösung angesehen</span>
+              <span>
+                {pluralize(
+                  outcomeSummary.revealedSolution,
+                  'Lösung angesehen',
+                  'Lösungen angesehen',
+                )}
+              </span>
             </div>
           </div>
         )}
@@ -156,7 +161,8 @@ export function AnalyticsView({
                         <div>
                           <div style={{ fontWeight: 800, fontSize: '0.94rem' }}>{item.label}</div>
                           <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                            {Math.round(item.firstTryRate * 100)} % direkt beim 1. Versuch ({item.attemptCount} Aufgaben)
+                            {Math.round(item.firstTryRate * 100)} % direkt beim 1. Versuch (
+                            {formatCount(item.attemptCount, 'Aufgabe', 'Aufgaben')})
                           </div>
                         </div>
                         <span aria-hidden="true" style={{ fontSize: '1.2rem' }}>🌟</span>
@@ -177,7 +183,7 @@ export function AnalyticsView({
                         <div style={{ minInlineSize: 0 }}>
                           <div style={{ fontWeight: 800, fontSize: '0.94rem' }}>{item.label}</div>
                           <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                            {item.attemptCount} Aufgaben geübt
+                            {formatCount(item.attemptCount, 'Aufgabe', 'Aufgaben')} geübt
                             {item.revealedCount > 0 ? ` (${item.revealedCount}× Lösung angesehen)` : ''} ·
                             Zettelkasten wiederholt diese sanft
                           </div>
@@ -207,7 +213,8 @@ export function AnalyticsView({
                         <div>
                           <div style={{ fontWeight: 800, fontSize: '0.94rem' }}>{item.label}</div>
                           <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                            {Math.round(item.firstTryRate * 100)} % beim 1. Versuch ({item.attemptCount} Aufgaben)
+                            {Math.round(item.firstTryRate * 100)} % beim 1. Versuch (
+                            {formatCount(item.attemptCount, 'Aufgabe', 'Aufgaben')})
                           </div>
                         </div>
                       </div>
@@ -232,7 +239,7 @@ export function AnalyticsView({
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                   <strong style={{ fontSize: '1rem' }}>{summary.title}</strong>
                   <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', textAlign: 'right' }}>
-                    {summary.totalCards} {summary.totalCards === 1 ? 'Karte' : 'Karten'}
+                    {formatCount(summary.totalCards, 'Karte', 'Karten')}
                     {summary.revealedOnlyCards > 0
                       ? ` (${summary.revealedOnlyCards} nur angesehen)`
                       : ''}
@@ -261,11 +268,9 @@ export function AnalyticsView({
                 </div>
                 {summary.lastRevealedCards > 0 && (
                   <p className="zettel-revealed-note">
-                    👀 {summary.lastRevealedCards}{' '}
-                    {summary.lastRevealedCards === 1
-                      ? 'Aufgabe mit angesehener Lösung ist'
-                      : 'Aufgaben mit angesehener Lösung sind'}{' '}
-                    in Fach 1 zum Wiederholen vorgemerkt.
+                    👀 {formatCount(summary.lastRevealedCards, 'Aufgabe', 'Aufgaben')} mit
+                    angesehener Lösung {pluralize(summary.lastRevealedCards, 'ist', 'sind')} in Fach
+                    1 zum Wiederholen vorgemerkt.
                   </p>
                 )}
               </div>
