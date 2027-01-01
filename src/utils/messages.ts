@@ -40,12 +40,17 @@ const CORRECT_MESSAGES = [
   'Stark gelöst!',
 ];
 
-const ENCOURAGE_MESSAGES = [
-  'Fast! Schau einfach noch mal in Ruhe hin.',
-  'Kein Problem – probier es gerne noch einmal!',
-  'Du bist nah dran. Nimm dir alle Zeit, die du brauchst.',
+const ENCOURAGE_NEUTRAL_MESSAGES = [
+  'Noch nicht – probier es gerne noch einmal!',
+  'Kein Problem – nimm dir ruhig Zeit und rechne noch mal nach.',
   'Noch ein Versuch – du schaffst das!',
-  'Lass dir ruhig Zeit und rechne noch mal nach.',
+  'Schau dir die Aufgabe einfach noch einmal in Ruhe an.',
+];
+
+const ENCOURAGE_CLOSE_MESSAGES = [
+  'Fast! Du bist schon ganz nah dran.',
+  'Du bist nah dran. Schau einfach noch mal in Ruhe hin.',
+  'Ganz knapp vorbei – probier es gerne noch einmal!',
 ];
 
 const READY_MESSAGES = [
@@ -55,12 +60,17 @@ const READY_MESSAGES = [
   'Ich rechne gerne mit dir mit!',
 ];
 
-export function pickMessage(kind: 'correct' | 'encourage' | 'ready', index: number): string {
+export function pickMessage(
+  kind: 'correct' | 'encourage' | 'encourage-close' | 'ready',
+  index: number,
+): string {
   const pool =
     kind === 'correct'
       ? CORRECT_MESSAGES
-      : kind === 'encourage'
-        ? ENCOURAGE_MESSAGES
-        : READY_MESSAGES;
+      : kind === 'encourage-close'
+        ? ENCOURAGE_CLOSE_MESSAGES
+        : kind === 'encourage'
+          ? ENCOURAGE_NEUTRAL_MESSAGES
+          : READY_MESSAGES;
   return pool[Math.abs(index) % pool.length];
 }
