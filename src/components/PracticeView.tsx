@@ -35,6 +35,7 @@ import {
   describeActivePracticeProgress,
   isResumablePracticeState,
 } from '../utils/activePractice';
+import { getWrongAnswerFeedback } from '../utils/feedback';
 import { pickMessage } from '../utils/messages';
 import { playCelebrationSound, playCorrectSound, playGentleTryAgainSound } from '../utils/sound';
 import { useScrollToTop } from '../utils/useScrollToTop';
@@ -707,12 +708,18 @@ export function PracticeView({
       setWiggleKey((k) => k + 1);
       playGentleTryAgainSound(preferences.soundEnabled);
 
-      if (currentTask.needsRemainderInput && givenAnswer === currentTask.expectedAnswer) {
-        setSpeech('Das Ergebnis stimmt schon! Schau dir nur noch einmal den Rest in Ruhe an.');
+      const feedback = getWrongAnswerFeedback(
+        currentTask,
+        givenAnswer,
+        givenRemainder,
+        nextTries + solvedCount,
+      );
+      setSpeech(feedback.message);
+
+      if (feedback.focusRemainder) {
         setEditingRemainder(true);
         setRemainderInput('');
       } else {
-        setSpeech(pickMessage('encourage', nextTries + solvedCount));
         setAnswerInput('');
         setRemainderInput('');
         setEditingRemainder(false);
