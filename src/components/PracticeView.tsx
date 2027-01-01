@@ -37,6 +37,7 @@ import {
 } from '../utils/activePractice';
 import { getWrongAnswerFeedback } from '../utils/feedback';
 import { pickMessage } from '../utils/messages';
+import { formatCount, formatDueCardsHint, pluralize } from '../utils/pluralize';
 import { playCelebrationSound, playCorrectSound, playGentleTryAgainSound } from '../utils/sound';
 import { useScrollToTop } from '../utils/useScrollToTop';
 import { AnimalCompanion, CompanionMood } from './AnimalCompanion';
@@ -1214,7 +1215,7 @@ export function PracticeView({
                   className={`chip ${config.mode === 'round' ? 'chip--active' : ''}`}
                   onClick={() => updateConfig({ mode: 'round' })}
                 >
-                  Kleine Runde ({config.roundSize} Aufgaben)
+                  Kleine Runde ({formatCount(config.roundSize, 'Aufgabe', 'Aufgaben')})
                 </button>
                 <button
                   type="button"
@@ -1233,7 +1234,7 @@ export function PracticeView({
                       className={`chip ${config.roundSize === sz ? 'chip--active' : ''}`}
                       onClick={() => updateConfig({ roundSize: sz })}
                     >
-                      {sz} Aufgaben
+                      {formatCount(sz, 'Aufgabe', 'Aufgaben')}
                     </button>
                   ))}
                 </div>
@@ -1243,8 +1244,7 @@ export function PracticeView({
 
           {dueCount > 0 && (
             <p style={{ textAlign: 'center', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-              Im Zettelkasten warten {dueCount} bekannte {dueCount === 1 ? 'Aufgabe' : 'Aufgaben'} zur
-              sanften Wiederholung.
+              {formatDueCardsHint(dueCount)}
             </p>
           )}
 
@@ -1265,10 +1265,12 @@ export function PracticeView({
     const showBreakdown = hintSolvedCount > 0 || revealedCount > 0;
     const finishedMessage =
       revealedCount === 0 && hintSolvedCount === 0
-        ? `Du hast alle ${solvedCount} Aufgaben ganz selbstständig gelöst. Dein Zettelkasten hat sich gemerkt, was schon richtig gut lief!`
+        ? solvedCount === 1
+          ? 'Du hast 1 Aufgabe ganz selbstständig gelöst. Dein Zettelkasten hat sich gemerkt, was schon richtig gut lief!'
+          : `Du hast alle ${formatCount(solvedCount, 'Aufgabe', 'Aufgaben')} ganz selbstständig gelöst. Dein Zettelkasten hat sich gemerkt, was schon richtig gut lief!`
         : solvedCount > 0
-          ? `Du hast ${solvedCount} ${solvedCount === 1 ? 'Aufgabe' : 'Aufgaben'} selbstständig gelöst${hintSolvedCount > 0 ? ` (davon ${hintSolvedCount} mit Tipp)` : ''}.${revealedCount > 0 ? ` ${revealedCount === 1 ? '1 Aufgabe mit angesehener Lösung ist' : `${revealedCount} Aufgaben mit angesehener Lösung sind`} im Zettelkasten zum Wiederholen vorgemerkt.` : ''}`
-          : `Du hast dir ${revealedCount} ${revealedCount === 1 ? 'Lösung' : 'Lösungen'} in Ruhe angeschaut. Dein Zettelkasten merkt sie sich, damit wir sie später noch einmal gemeinsam üben!`;
+          ? `Du hast ${formatCount(solvedCount, 'Aufgabe', 'Aufgaben')} selbstständig gelöst${hintSolvedCount > 0 ? ` (davon ${hintSolvedCount} mit Tipp)` : ''}.${revealedCount > 0 ? ` ${formatCount(revealedCount, 'Aufgabe', 'Aufgaben')} mit angesehener Lösung ${pluralize(revealedCount, 'ist', 'sind')} im Zettelkasten zum Wiederholen vorgemerkt.` : ''}`
+          : `Du hast dir ${formatCount(revealedCount, 'Lösung', 'Lösungen')} in Ruhe angeschaut. Dein Zettelkasten merkt sie sich, damit wir sie später noch einmal gemeinsam üben!`;
 
     return (
       <>
@@ -1306,7 +1308,7 @@ export function PracticeView({
                 </div>
                 <div className="outcome-pill outcome-pill--revealed">
                   <span className="outcome-pill__count">{revealedCount}</span>
-                  <span>Lösung angesehen</span>
+                  <span>{pluralize(revealedCount, 'Lösung angesehen', 'Lösungen angesehen')}</span>
                 </div>
               </div>
             )}
@@ -1353,7 +1355,7 @@ export function PracticeView({
         : solvedCount > 0
           ? `${solvedCount} geschafft`
           : revealedCount > 0
-            ? `${revealedCount} ${revealedCount === 1 ? 'Lösung' : 'Lösungen'} angesehen`
+            ? `${formatCount(revealedCount, 'Lösung', 'Lösungen')} angesehen`
             : 'Freies Üben'
       : `Aufgabe ${Math.min(completedCount + 1, config.roundSize)} von ${config.roundSize}`;
 

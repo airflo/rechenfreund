@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { CompanionId } from '../storage/schema';
+import { formatCount } from '../utils/pluralize';
 import { AnimalCompanion } from './AnimalCompanion';
 
 interface PauseDialogProps {
@@ -113,11 +114,11 @@ export function PauseDialog({
     mode === 'round'
       ? `Du bist gerade bei Aufgabe ${currentStep} von ${roundSize} (${moduleTitle}). Möchtest du die Runde für später pausieren oder jetzt beenden?`
       : solvedCount > 0 && revealedCount > 0
-        ? `Du hast bisher ${solvedCount} ${solvedCount === 1 ? 'Aufgabe' : 'Aufgaben'} gelöst und ${revealedCount} ${revealedCount === 1 ? 'Lösung' : 'Lösungen'} angesehen (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
+        ? `Du hast bisher ${formatCount(solvedCount, 'Aufgabe', 'Aufgaben')} gelöst und ${formatCount(revealedCount, 'Lösung', 'Lösungen')} angesehen (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
         : solvedCount > 0
-          ? `Du hast bisher ${solvedCount} ${solvedCount === 1 ? 'Aufgabe' : 'Aufgaben'} selbst gelöst (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
+          ? `Du hast bisher ${formatCount(solvedCount, 'Aufgabe', 'Aufgaben')} selbst gelöst (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
           : revealedCount > 0
-            ? `Du hast dir bisher ${revealedCount} ${revealedCount === 1 ? 'Lösung' : 'Lösungen'} angeschaut (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
+            ? `Du hast dir bisher ${formatCount(revealedCount, 'Lösung', 'Lösungen')} angeschaut (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
             : `Du übst gerade ${moduleTitle}. Möchtest du für später pausieren oder die Übung beenden?`;
 
   return (

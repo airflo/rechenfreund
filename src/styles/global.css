@@ -652,7 +652,8 @@ button:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   font-weight: 800;
   font-size: 1rem;
   box-shadow: var(--shadow-sm);
@@ -662,6 +663,23 @@ button:focus-visible,
   background-color: var(--accent-green-soft);
   border-color: #a6d6bc;
   color: var(--accent-green-dark);
+}
+
+.row-tile__title {
+  white-space: nowrap;
+}
+
+.row-tile__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.row-tile__arrow {
+  color: var(--text-muted);
 }
 
 .learn-list {

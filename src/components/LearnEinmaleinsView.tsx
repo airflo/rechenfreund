@@ -212,8 +212,16 @@ export function LearnEinmaleinsView({
         <div className="companion-speech">
           <AnimalCompanion companion={preferences.companion} mood="idle" size={56} />
           <p className="companion-speech__bubble">
-            Hier kannst du jede Reihe ganz ohne Stress anschauen und abhaken. Schon{' '}
-            <strong>{completedCount} von 10</strong> Reihen erledigt!
+            Hier kannst du jede Reihe ganz ohne Stress anschauen und abhaken.{' '}
+            {completedCount === 0 ? (
+              <>
+                Bisher <strong>0 von 10</strong> Reihen abgehakt.
+              </>
+            ) : (
+              <>
+                Schon <strong>{completedCount} von 10</strong> Reihen abgehakt!
+              </>
+            )}
           </p>
         </div>
 
@@ -227,8 +235,16 @@ export function LearnEinmaleinsView({
                 className={`row-tile ${done ? 'row-tile--done' : ''}`}
                 onClick={() => openRow(row)}
               >
-                <span>{row.title}</span>
-                <span aria-label={done ? 'Abgehakt' : 'Noch offen'}>{done ? '✓' : '→'}</span>
+                <span className="row-tile__title">{row.title}</span>
+                {done ? (
+                  <span className="row-tile__status">
+                    <span aria-hidden="true">✓</span> Abgehakt
+                  </span>
+                ) : (
+                  <span className="row-tile__arrow" aria-hidden="true">
+                    →
+                  </span>
+                )}
               </button>
             );
           })}
