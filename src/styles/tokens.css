@@ -1,0 +1,53 @@
+:root {
+  /* Warm, calming storybook paper palette (never threatening, no harsh red) */
+  --bg-page: #f3ede2;
+  --bg-shell: #faf7f2;
+  --bg-card: #ffffff;
+  --bg-subtle: #f2ece1;
+  --bg-input: #fffdf9;
+
+  --text-primary: #2d3732;
+  --text-secondary: #5c6962;
+  --text-muted: #7a867f;
+
+  --border-soft: #e6dfd2;
+  --border-strong: #d4cab9;
+
+  --accent-green: #3f8e67;
+  --accent-green-soft: #e5f3ec;
+  --accent-green-dark: #2f7050;
+
+  --accent-amber: #d99530;
+  --accent-amber-soft: #fcf1dd;
+
+  --accent-peach: #d47b55;
+  --accent-peach-soft: #fbece5;
+
+  --accent-blue: #4e89be;
+  --accent-blue-soft: #e7f1fa;
+
+  --accent-plum: #7d6bb3;
+  --accent-plum-soft: #efebf8;
+
+  --shadow-sm: 0 2px 8px rgba(45, 55, 50, 0.05);
+  --shadow-md: 0 6px 20px rgba(45, 55, 50, 0.07);
+  --shadow-key: 0 3px 0 #d7cebe;
+  --shadow-key-green: 0 3px 0 #2b6648;
+
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-full: 9999px;
+
+  --font-family: 'Nunito', ui-rounded, 'Hiragino Maru Gothic ProN', Quicksand, system-ui, -apple-system, sans-serif;
+
+  /* Modern Web Guidance: minimum touch target size */
+  --target-size: 40px;
+  --bottom-nav-height: 70px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 46px;
+  }
+}

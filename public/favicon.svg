@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="30" fill="#FAF7F2"/>
+  <circle cx="64" cy="68" r="44" fill="#F2D7B6"/>
+  <!-- Fox ears -->
+  <path d="M26 52 L34 18 L56 38 Z" fill="#E07A47"/>
+  <path d="M32 45 L37 26 L50 38 Z" fill="#FFF7EE"/>
+  <path d="M102 52 L94 18 L72 38 Z" fill="#E07A47"/>
+  <path d="M96 45 L91 26 L78 38 Z" fill="#FFF7EE"/>
+  <!-- Fox head -->
+  <ellipse cx="64" cy="68" rx="38" ry="34" fill="#E07A47"/>
+  <!-- Cheeks -->
+  <path d="M26 68 Q40 58 64 78 Q88 58 102 68 Q98 98 64 102 Q30 98 26 68 Z" fill="#FFF7EE"/>
+  <!-- Eyes -->
+  <circle cx="49" cy="64" r="5" fill="#2F3B36"/>
+  <circle cx="47.5" cy="62.2" r="1.8" fill="#FFFFFF"/>
+  <circle cx="79" cy="64" r="5" fill="#2F3B36"/>
+  <circle cx="77.5" cy="62.2" r="1.8" fill="#FFFFFF"/>
+  <!-- Blush -->
+  <ellipse cx="39" cy="74" rx="5.5" ry="3" fill="#F4A58A" opacity="0.7"/>
+  <ellipse cx="89" cy="74" rx="5.5" ry="3" fill="#F4A58A" opacity="0.7"/>
+  <!-- Nose & warm smile -->
+  <ellipse cx="64" cy="75" rx="5" ry="3.5" fill="#2F3B36"/>
+  <path d="M56 83 Q64 90 72 83" fill="none" stroke="#2F3B36" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Friendly plus star -->
+  <circle cx="101" cy="99" r="16" fill="#3F8E67"/>
+  <path d="M101 91 V107 M93 99 H109" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+</svg>
