@@ -2,11 +2,14 @@ import { PracticeTask } from '../modules/types';
 
 export type CompanionId = 'fox' | 'owl' | 'hedgehog' | 'panda' | 'otter';
 
+export type FeedbackAdvanceMode = 'standard' | 'longer' | 'manual';
+
 export interface AppPreferences {
   soundEnabled: boolean;
   reducedMotion: boolean;
   companion: CompanionId;
   onboardingCompleted: boolean;
+  feedbackAdvanceMode: FeedbackAdvanceMode;
 }
 
 export const DEFAULT_APP_PREFERENCES: AppPreferences = {
@@ -14,6 +17,7 @@ export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   reducedMotion: false,
   companion: 'fox',
   onboardingCompleted: false,
+  feedbackAdvanceMode: 'standard',
 };
 
 export interface ModuleSettingRecord {

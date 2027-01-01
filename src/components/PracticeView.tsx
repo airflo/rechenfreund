@@ -36,6 +36,10 @@ import {
   isResumablePracticeState,
 } from '../utils/activePractice';
 import { getWrongAnswerFeedback } from '../utils/feedback';
+import {
+  formatAnswerSlotAriaLabel,
+  getFeedbackAdvanceDelayMs,
+} from '../utils/feedbackTiming';
 import { pickMessage } from '../utils/messages';
 import { formatCount, formatDueCardsHint, pluralize } from '../utils/pluralize';
 import { playCelebrationSound, playCorrectSound, playGentleTryAgainSound } from '../utils/sound';
@@ -113,6 +117,7 @@ export function PracticeView({
   const [burstKey, setBurstKey] = useState(0);
   const [burstIntensity, setBurstIntensity] = useState<'small' | 'celebration'>('small');
   const [isAdvancing, setIsAdvancing] = useState(false);
+  const [awaitingManualAdvance, setAwaitingManualAdvance] = useState(false);
   const [pauseDialogOpen, setPauseDialogOpen] = useState(false);
   const [confirmDiscardPaused, setConfirmDiscardPaused] = useState(false);
 
@@ -128,12 +133,49 @@ export function PracticeView({
   const recentKeysRef = useRef<string[]>([]);
   const advanceTimerRef = useRef<number | null>(null);
   const exitingSessionRef = useRef(false);
+  const pendingFinishRef = useRef(false);
   const pendingNextRef = useRef<{
     task: PracticeTask;
     fromReview: boolean;
     reviewReason: 'due' | 'revealed' | null;
     nextCompleted: number;
   } | null>(null);
+
+  // Accessibility focus targets & live-region deduplication
+  const answerSlotRef = useRef<HTMLDivElement | null>(null);
+  const remainderSlotRef = useRef<HTMLDivElement | null>(null);
+  const submitButtonRef = useRef<HTMLButtonElement | null>(null);
+  const finishedHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const pauseDialogOpenRef = useRef(pauseDialogOpen);
+  pauseDialogOpenRef.current = pauseDialogOpen;
+  const speechRef = useRef(speech);
+  speechRef.current = speech;
+
+  const focusElementSafely = useCallback((elRef: { current: HTMLElement | null }) => {
+    window.requestAnimationFrame(() => {
+      if (pauseDialogOpenRef.current) return;
+      elRef.current?.focus({ preventScroll: true });
+    });
+  }, []);
+
+  // Post-commit focus management: runs after React mounts/enables the target control
+  useEffect(() => {
+    if (stage === 'playing' && currentTask && !revealedSolution && !pauseDialogOpenRef.current) {
+      answerSlotRef.current?.focus({ preventScroll: true });
+    }
+  }, [stage, currentTask, revealedSolution]);
+
+  useEffect(() => {
+    if (stage === 'playing' && (awaitingManualAdvance || revealedSolution) && !pauseDialogOpenRef.current) {
+      submitButtonRef.current?.focus({ preventScroll: true });
+    }
+  }, [stage, awaitingManualAdvance, revealedSolution]);
+
+  useEffect(() => {
+    if (stage === 'finished') {
+      finishedHeadingRef.current?.focus({ preventScroll: true });
+    }
+  }, [stage]);
 
   // Silent background duration tracker with pause protection on tab switch / pause overlay
   const taskElapsedMsRef = useRef(0);
@@ -171,6 +213,8 @@ export function PracticeView({
       advanceTimerRef.current = null;
     }
     pendingNextRef.current = null;
+    pendingFinishRef.current = false;
+    setAwaitingManualAdvance(false);
   }, []);
 
   useEffect(() => clearPendingAdvance, [clearPendingAdvance]);
@@ -264,6 +308,7 @@ export function PracticeView({
       fromReview: boolean,
       nextReviewReason: 'due' | 'revealed' | null,
       countSoFar: number,
+      options?: { focusAnswer?: boolean },
     ) => {
       setCurrentTask(task);
       setIsReviewCard(fromReview);
@@ -278,9 +323,13 @@ export function PracticeView({
       setMood('idle');
       setSpeech(pickMessage('ready', countSoFar));
       setIsAdvancing(false);
+      setAwaitingManualAdvance(false);
       startTaskTimer(0);
+      if (options?.focusAnswer) {
+        focusElementSafely(answerSlotRef);
+      }
     },
-    [startTaskTimer],
+    [startTaskTimer, focusElementSafely],
   );
 
   const buildPausedSnapshot = useCallback((): ActivePracticeState | null => {
@@ -405,7 +454,7 @@ export function PracticeView({
       onDataChanged();
 
       setStage('playing');
-      applyLoadedTask(task, fromReview, firstReviewReason, 0);
+      applyLoadedTask(task, fromReview, firstReviewReason, 0, { focusAnswer: true });
       if (!options?.skipHistoryPush && routeStageRef.current !== 'playing') {
         onEnterRound();
       }
@@ -479,14 +528,33 @@ export function PracticeView({
       await saveActivePracticeState(resumedSnapshot);
       onDataChanged();
       setStage('playing');
+      focusElementSafely(saved.revealedSolution ? submitButtonRef : answerSlotRef);
       if (!options?.skipHistoryPush && routeStageRef.current !== 'playing') {
         onEnterRound();
       }
     },
-    [module, clearPendingAdvance, startTaskTimer, onActivePracticeSnapshot, onDataChanged, onEnterRound],
+    [
+      module,
+      clearPendingAdvance,
+      startTaskTimer,
+      onActivePracticeSnapshot,
+      onDataChanged,
+      focusElementSafely,
+      onEnterRound,
+    ],
   );
 
   const didAutoInitRef = useRef(false);
+  const autoStartRef = useRef(autoStart);
+  autoStartRef.current = autoStart;
+  const resumeOnMountRef = useRef(resumeOnMount);
+  resumeOnMountRef.current = resumeOnMount;
+  const beginSessionRef = useRef(beginSession);
+  beginSessionRef.current = beginSession;
+  const resumeSessionRef = useRef(resumeSession);
+  resumeSessionRef.current = resumeSession;
+  const onReplaceWithSetupRef = useRef(onReplaceWithSetup);
+  onReplaceWithSetupRef.current = onReplaceWithSetup;
 
   // Load persisted settings, Zettelkasten cards, and optionally resume a saved round once on mount
   useEffect(() => {
@@ -511,37 +579,31 @@ export function PracticeView({
       if (didAutoInitRef.current) return;
       didAutoInitRef.current = true;
 
-      if (resumeOnMount || routeStageRef.current === 'playing') {
+      if (resumeOnMountRef.current || routeStageRef.current === 'playing') {
         if (
           savedActive &&
           savedActive.moduleId === module.id &&
           isResumablePracticeState(savedActive)
         ) {
-          void resumeSession(savedActive, { skipHistoryPush: routeStageRef.current === 'playing' });
-        } else if (autoStart) {
-          void beginSession(normalized, modCards, {
+          void resumeSessionRef.current(savedActive, {
+            skipHistoryPush: routeStageRef.current === 'playing',
+          });
+        } else if (autoStartRef.current) {
+          void beginSessionRef.current(normalized, modCards, {
             skipHistoryPush: routeStageRef.current === 'playing',
           });
         } else if (routeStageRef.current === 'playing') {
-          onReplaceWithSetup();
+          onReplaceWithSetupRef.current();
         }
-      } else if (autoStart) {
-        void beginSession(normalized, modCards);
+      } else if (autoStartRef.current) {
+        void beginSessionRef.current(normalized, modCards);
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [
-    module,
-    initialConfigOverride,
-    autoStart,
-    resumeOnMount,
-    beginSession,
-    resumeSession,
-    onReplaceWithSetup,
-  ]);
+  }, [module, initialConfigOverride]);
 
   const prevRouteStageRef = useRef<'setup' | 'playing'>(routeStage);
 
@@ -763,10 +825,14 @@ export function PracticeView({
       ]);
       onDataChanged();
 
-      const delayMs = outcome.revealedSolution ? 400 : 1050;
-      advanceTimerRef.current = window.setTimeout(() => {
-        advanceTimerRef.current = null;
-        if (finishedRound) {
+      const commitPendingAdvance = () => {
+        if (advanceTimerRef.current !== null) {
+          window.clearTimeout(advanceTimerRef.current);
+          advanceTimerRef.current = null;
+        }
+        setAwaitingManualAdvance(false);
+        if (pendingFinishRef.current) {
+          pendingFinishRef.current = false;
           pendingNextRef.current = null;
           setIsAdvancing(false);
           setStage('finished');
@@ -774,6 +840,7 @@ export function PracticeView({
           setBurstIntensity('celebration');
           setBurstKey((k) => k + 1);
           playCelebrationSound(preferences.soundEnabled);
+          focusElementSafely(finishedHeadingRef);
         } else if (pendingNextRef.current) {
           const pending = pendingNextRef.current;
           pendingNextRef.current = null;
@@ -782,9 +849,26 @@ export function PracticeView({
             pending.fromReview,
             pending.reviewReason,
             pending.nextCompleted,
+            { focusAnswer: true },
           );
         }
-      }, delayMs);
+      };
+
+      pendingFinishRef.current = finishedRound;
+      const delayMs = getFeedbackAdvanceDelayMs(
+        preferences.feedbackAdvanceMode,
+        outcome.revealedSolution,
+      );
+
+      if (delayMs === null) {
+        setAwaitingManualAdvance(true);
+        focusElementSafely(submitButtonRef);
+      } else {
+        advanceTimerRef.current = window.setTimeout(() => {
+          advanceTimerRef.current = null;
+          commitPendingAdvance();
+        }, delayMs);
+      }
     },
     [
       module,
@@ -799,13 +883,51 @@ export function PracticeView({
       firstTryCount,
       onDataChanged,
       preferences.soundEnabled,
+      preferences.feedbackAdvanceMode,
       pauseTaskTimer,
       applyLoadedTask,
+      focusElementSafely,
     ],
   );
 
+  const advancePendingTaskNow = useCallback(() => {
+    if (advanceTimerRef.current !== null) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    setAwaitingManualAdvance(false);
+    if (pendingFinishRef.current) {
+      pendingFinishRef.current = false;
+      pendingNextRef.current = null;
+      setIsAdvancing(false);
+      setStage('finished');
+      setMood('celebrate');
+      setBurstIntensity('celebration');
+      setBurstKey((k) => k + 1);
+      playCelebrationSound(preferences.soundEnabled);
+      focusElementSafely(finishedHeadingRef);
+    } else if (pendingNextRef.current) {
+      const pending = pendingNextRef.current;
+      pendingNextRef.current = null;
+      applyLoadedTask(
+        pending.task,
+        pending.fromReview,
+        pending.reviewReason,
+        pending.nextCompleted,
+        { focusAnswer: true },
+      );
+    }
+  }, [preferences.soundEnabled, applyLoadedTask, focusElementSafely]);
+
   const handleSubmit = useCallback(() => {
-    if (!currentTask || isAdvancing || pauseDialogOpen) return;
+    if (!currentTask || pauseDialogOpen) return;
+
+    if (awaitingManualAdvance) {
+      advancePendingTaskNow();
+      return;
+    }
+
+    if (isAdvancing) return;
 
     if (revealedSolution) {
       void completeTask({
@@ -832,7 +954,11 @@ export function PracticeView({
     if (isCorrect) {
       setSlotStatus('correct');
       setMood('happy');
-      setSpeech(pickMessage('correct', solvedCount + nextTries));
+      let praise = pickMessage('correct', solvedCount + nextTries);
+      if (praise === speechRef.current) {
+        praise = pickMessage('correct', solvedCount + nextTries + 1);
+      }
+      setSpeech(praise);
       setBurstIntensity('small');
       setBurstKey((k) => k + 1);
       playCorrectSound(preferences.soundEnabled);
@@ -848,27 +974,39 @@ export function PracticeView({
       setWiggleKey((k) => k + 1);
       playGentleTryAgainSound(preferences.soundEnabled);
 
-      const feedback = getWrongAnswerFeedback(
+      let feedback = getWrongAnswerFeedback(
         currentTask,
         givenAnswer,
         givenRemainder,
         nextTries + solvedCount,
       );
+      if (feedback.message === speechRef.current) {
+        feedback = getWrongAnswerFeedback(
+          currentTask,
+          givenAnswer,
+          givenRemainder,
+          nextTries + solvedCount + 1,
+        );
+      }
       setSpeech(feedback.message);
 
       if (feedback.focusRemainder) {
         setEditingRemainder(true);
         setRemainderInput('');
+        focusElementSafely(remainderSlotRef);
       } else {
         setAnswerInput('');
         setRemainderInput('');
         setEditingRemainder(false);
+        focusElementSafely(answerSlotRef);
       }
     }
   }, [
     currentTask,
-    isAdvancing,
     pauseDialogOpen,
+    awaitingManualAdvance,
+    advancePendingTaskNow,
+    isAdvancing,
     revealedSolution,
     answerInput,
     remainderInput,
@@ -878,6 +1016,7 @@ export function PracticeView({
     preferences.soundEnabled,
     readElapsedMs,
     completeTask,
+    focusElementSafely,
   ]);
 
   const handleRevealSolution = () => {
@@ -894,10 +1033,15 @@ export function PracticeView({
         ? `Kein Problem! Die Lösung ist ${currentTask.expectedAnswer} Rest ${currentTask.expectedRemainder ?? 0}. Wir üben sie später noch einmal ganz in Ruhe.`
         : `Kein Problem! Die Lösung ist ${currentTask.expectedAnswer}. Wir üben sie später einfach noch einmal in Ruhe.`,
     );
+    focusElementSafely(submitButtonRef);
   };
 
   const handleOpenPauseDialog = () => {
     if (isAdvancing) {
+      if (pendingFinishRef.current) {
+        advancePendingTaskNow();
+        return;
+      }
       const pending = pendingNextRef.current;
       if (!pending) return;
       clearPendingAdvance();
@@ -1290,7 +1434,7 @@ export function PracticeView({
         <main className="main-content" style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
           <div className="card" style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', padding: '28px 20px' }}>
             <AnimalCompanion companion={preferences.companion} mood="celebrate" size={110} />
-            <h1 style={{ fontSize: '1.6rem', fontWeight: 900 }}>
+            <h1 ref={finishedHeadingRef} tabIndex={-1} style={{ fontSize: '1.6rem', fontWeight: 900 }}>
               {solvedCount > 0 ? 'Wunderbar gemacht!' : 'Runde abgeschlossen!'}
             </h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '1rem' }}>
@@ -1411,9 +1555,16 @@ export function PracticeView({
           </div>
         )}
 
-        <div className={`companion-speech ${speechToneClass}`} aria-live="polite">
+        <div className={`companion-speech ${speechToneClass}`}>
           <AnimalCompanion companion={preferences.companion} mood={mood} size={56} />
-          <p className="companion-speech__bubble">{speech}</p>
+          <p
+            className="companion-speech__bubble"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {speech}
+          </p>
         </div>
 
         {currentTask && (
@@ -1441,9 +1592,10 @@ export function PracticeView({
 
             <div className="answer-slot-group">
               <div
+                ref={answerSlotRef}
                 role="textbox"
                 aria-readonly="true"
-                aria-label="Dein Ergebnis"
+                aria-label={formatAnswerSlotAriaLabel(currentTask, answerInput)}
                 tabIndex={0}
                 onClick={() => setEditingRemainder(false)}
                 className={`answer-slot ${
@@ -1467,9 +1619,10 @@ export function PracticeView({
                 <>
                   <span className="remainder-label">Rest</span>
                   <div
+                    ref={remainderSlotRef}
                     role="textbox"
                     aria-readonly="true"
-                    aria-label="Rest"
+                    aria-label={`Rest: ${remainderInput !== '' ? remainderInput : '0'}`}
                     tabIndex={0}
                     onClick={() => setEditingRemainder(true)}
                     className={`answer-slot ${
@@ -1530,9 +1683,16 @@ export function PracticeView({
         onBackspace={handleBackspace}
         onSubmit={handleSubmit}
         disabled={pauseDialogOpen}
-        submitDisabled={isAdvancing || (!revealedSolution && answerInput.trim() === '')}
-        submitLabel={revealedSolution ? 'Weiter' : 'Prüfen'}
-        showRemainderToggle={Boolean(currentTask?.needsRemainderInput && !revealedSolution)}
+        digitsDisabled={isAdvancing || revealedSolution}
+        submitDisabled={
+          (isAdvancing && !awaitingManualAdvance) ||
+          (!revealedSolution && !awaitingManualAdvance && answerInput.trim() === '')
+        }
+        submitLabel={awaitingManualAdvance || revealedSolution ? 'Weiter' : 'Prüfen'}
+        submitButtonRef={submitButtonRef}
+        showRemainderToggle={Boolean(
+          currentTask?.needsRemainderInput && !revealedSolution && !awaitingManualAdvance,
+        )}
         editingRemainder={editingRemainder}
         onToggleRemainder={() => setEditingRemainder((v) => !v)}
       />

@@ -3,6 +3,10 @@ import { ALL_MODULES } from '../modules/registry';
 import { AppUpdateState } from '../pwa/useAppUpdate';
 import { clearAllData, resetModuleData } from '../storage/repository';
 import { AppPreferences, CompanionId } from '../storage/schema';
+import {
+  describeFeedbackAdvanceMode,
+  FEEDBACK_ADVANCE_OPTIONS,
+} from '../utils/feedbackTiming';
 import { COMPANION_INFO } from '../utils/messages';
 import { AnimalCompanion } from './AnimalCompanion';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -105,6 +109,29 @@ export function SettingsView({
               {preferences.reducedMotion ? '✨ Animationen ruhig' : '✨ Animationen an'}
             </button>
           </div>
+        </div>
+
+        <div className="option-group">
+          <span className="option-group__label">Rückmeldung nach richtiger Antwort</span>
+          <div className="chip-row" role="group" aria-label="Rückmeldung nach richtiger Antwort">
+            {FEEDBACK_ADVANCE_OPTIONS.map((opt) => {
+              const active = preferences.feedbackAdvanceMode === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`chip ${active ? 'chip--active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() => onUpdatePreferences({ feedbackAdvanceMode: opt.value })}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="option-group__hint">
+            {describeFeedbackAdvanceMode(preferences.feedbackAdvanceMode)}
+          </p>
         </div>
 
         <button
