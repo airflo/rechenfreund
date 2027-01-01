@@ -1,3 +1,5 @@
+import { PracticeTask } from '../modules/types';
+
 export type CompanionId = 'fox' | 'owl' | 'hedgehog' | 'panda' | 'otter';
 
 export interface AppPreferences {
@@ -77,6 +79,27 @@ export interface LearningUnitProgress {
   completedAt: number | null;
   viewCount: number;
   lastViewedAt: number;
+}
+
+export interface ActivePracticeState {
+  version: 1;
+  moduleId: string;
+  config: Record<string, unknown>;
+  session: TrainingSession;
+  currentTask: PracticeTask;
+  isReviewCard: boolean;
+  solvedCount: number;
+  firstTryCount: number;
+  recentKeys: string[];
+  tries: number;
+  showHint: boolean;
+  revealedSolution: boolean;
+  answerInput: string;
+  remainderInput: string;
+  taskElapsedMs: number;
+  updatedAt: number;
+  /** True when the learner explicitly paused; false while running (kept for reload recovery) */
+  paused: boolean;
 }
 
 export const DB_NAME = 'rechenfreund-db';

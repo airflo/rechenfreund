@@ -10,6 +10,8 @@ import { UpdateBanner } from './components/UpdateBanner';
 import { PRACTICE_MODULES } from './modules/registry';
 import { useAppUpdate } from './pwa/useAppUpdate';
 import {
+  clearActivePracticeState,
+  getActivePracticeState,
   getAllAttempts,
   getAllCards,
   getAllLearningProgress,
@@ -19,6 +21,7 @@ import {
   saveAppPreferences,
 } from './storage/repository';
 import {
+  ActivePracticeState,
   AppPreferences,
   AttemptRecord,
   DEFAULT_APP_PREFERENCES,
@@ -26,6 +29,7 @@ import {
   LeitnerCard,
   TrainingSession,
 } from './storage/schema';
+import { isResumablePracticeState } from './utils/activePractice';
 import { useScrollToTop } from './utils/useScrollToTop';
 
 type TopTab = 'home' | 'analytics' | 'settings';
@@ -37,6 +41,7 @@ type ActiveRoute =
       moduleId: string;
       configOverride?: Record<string, unknown> | null;
       autoStart?: boolean;
+      resumeActive?: boolean;
     }
   | { type: 'learn'; moduleId: string };
 
@@ -50,16 +55,18 @@ export function App() {
   const [attempts, setAttempts] = useState<AttemptRecord[]>([]);
   const [learningProgress, setLearningProgress] = useState<LearningUnitProgress[]>([]);
   const [moduleConfigLabels, setModuleConfigLabels] = useState<Record<string, string>>({});
+  const [activePractice, setActivePractice] = useState<ActivePracticeState | null>(null);
 
   const appUpdate = useAppUpdate();
 
   const refreshData = useCallback(async () => {
-    const [prefs, allCards, allSessions, allAttempts, allLearn] = await Promise.all([
+    const [prefs, allCards, allSessions, allAttempts, allLearn, savedActive] = await Promise.all([
       getAppPreferences(),
       getAllCards(),
       getAllSessions(),
       getAllAttempts(),
       getAllLearningProgress(),
+      getActivePracticeState(),
     ]);
 
     const labels: Record<string, string> = {};
@@ -71,6 +78,15 @@ export function App() {
       }),
     );
 
+    let validActive: ActivePracticeState | null = null;
+    if (savedActive) {
+      if (isResumablePracticeState(savedActive)) {
+        validActive = savedActive;
+      } else {
+        await clearActivePracticeState();
+      }
+    }
+
     setPreferences(prefs);
     setPrefsLoaded(true);
     setCards(allCards);
@@ -78,9 +94,14 @@ export function App() {
     setAttempts(allAttempts);
     setLearningProgress(allLearn);
     setModuleConfigLabels(labels);
+    setActivePractice(validActive);
   }, []);
 
   useEffect(() => {
+    void refreshData();
+  }, [refreshData]);
+
+  const handleDataChanged = useCallback(() => {
     void refreshData();
   }, [refreshData]);
 
@@ -88,6 +109,11 @@ export function App() {
     setPreferences((prev) => ({ ...prev, ...patch }));
     void saveAppPreferences(patch);
   }, []);
+
+  const handleDiscardActivePractice = useCallback(() => {
+    setActivePractice(null);
+    void clearActivePracticeState().then(() => refreshData());
+  }, [refreshData]);
 
   const isPracticeRoute = route.type === 'practice';
   const showOnboarding = prefsLoaded && (!preferences.onboardingCompleted || replayingOnboarding);
@@ -134,16 +160,19 @@ export function App() {
 
       {route.type === 'practice' && (
         <PracticeView
-          key={`${route.moduleId}-${JSON.stringify(route.configOverride ?? {})}`}
+          key={`${route.moduleId}-${route.resumeActive ? 'resume' : JSON.stringify(route.configOverride ?? {})}`}
           moduleId={route.moduleId}
           initialConfigOverride={route.configOverride}
           autoStart={route.autoStart}
+          resumeOnMount={route.resumeActive}
+          activePractice={activePractice}
           preferences={preferences}
           onToggleSound={() =>
             handleUpdatePreferences({ soundEnabled: !preferences.soundEnabled })
           }
+          onDiscardActivePractice={handleDiscardActivePractice}
           onExit={() => setRoute({ type: 'tab', tab: 'home' })}
-          onDataChanged={() => void refreshData()}
+          onDataChanged={handleDataChanged}
         />
       )}
 
@@ -159,7 +188,7 @@ export function App() {
               autoStart: false,
             })
           }
-          onDataChanged={() => void refreshData()}
+          onDataChanged={handleDataChanged}
         />
       )}
 
@@ -167,7 +196,7 @@ export function App() {
         <LearnVerliebteZahlenView
           preferences={preferences}
           onExit={() => setRoute({ type: 'tab', tab: 'home' })}
-          onDataChanged={() => void refreshData()}
+          onDataChanged={handleDataChanged}
         />
       )}
 
@@ -196,7 +225,17 @@ export function App() {
               cards={cards}
               learningProgress={learningProgress}
               moduleConfigLabels={moduleConfigLabels}
+              activePractice={activePractice}
               onOpenPractice={(moduleId) => setRoute({ type: 'practice', moduleId })}
+              onResumePractice={() => {
+                if (!activePractice) return;
+                setRoute({
+                  type: 'practice',
+                  moduleId: activePractice.moduleId,
+                  resumeActive: true,
+                });
+              }}
+              onDiscardActivePractice={handleDiscardActivePractice}
               onOpenLearn={(moduleId) => setRoute({ type: 'learn', moduleId })}
             />
           )}
@@ -210,7 +249,7 @@ export function App() {
               onPracticePattern={(moduleId, configOverride) =>
                 setRoute({ type: 'practice', moduleId, configOverride })
               }
-              onDataChanged={() => void refreshData()}
+              onDataChanged={handleDataChanged}
             />
           )}
 
@@ -220,7 +259,7 @@ export function App() {
               appUpdate={appUpdate}
               onUpdatePreferences={handleUpdatePreferences}
               onReplayOnboarding={() => setReplayingOnboarding(true)}
-              onDataChanged={() => void refreshData()}
+              onDataChanged={handleDataChanged}
             />
           )}
 

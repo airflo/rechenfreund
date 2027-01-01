@@ -4,6 +4,7 @@ interface MathKeypadProps {
   onDigit: (digit: string) => void;
   onBackspace: () => void;
   onSubmit: () => void;
+  disabled?: boolean;
   submitDisabled?: boolean;
   submitLabel?: string;
   showRemainderToggle?: boolean;
@@ -17,6 +18,7 @@ export function MathKeypad({
   onDigit,
   onBackspace,
   onSubmit,
+  disabled = false,
   submitDisabled = false,
   submitLabel = 'Prüfen',
   showRemainderToggle = false,
@@ -25,6 +27,8 @@ export function MathKeypad({
 }: MathKeypadProps) {
   // Also support hardware keyboards seamlessly on laptops and tablet keyboards
   useEffect(() => {
+    if (disabled) return;
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.target instanceof HTMLElement && event.target.closest('dialog')) return;
@@ -52,7 +56,7 @@ export function MathKeypad({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onDigit, onBackspace, onSubmit, submitDisabled, showRemainderToggle, onToggleRemainder]);
+  }, [disabled, onDigit, onBackspace, onSubmit, submitDisabled, showRemainderToggle, onToggleRemainder]);
 
   return (
     <div className="keypad" role="group" aria-label="Rechentastatur">

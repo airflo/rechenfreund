@@ -1,5 +1,6 @@
 import { openDatabase, reqToPromise, txDone } from './db';
 import {
+  ActivePracticeState,
   AppPreferences,
   AttemptRecord,
   DEFAULT_APP_PREFERENCES,
@@ -11,6 +12,7 @@ import {
 } from './schema';
 
 const PREFERENCES_KEY = 'app-preferences';
+const ACTIVE_PRACTICE_KEY = 'active-practice-session';
 
 export async function getAppPreferences(): Promise<AppPreferences> {
   const db = await openDatabase();
@@ -32,6 +34,39 @@ export async function saveAppPreferences(partial: Partial<AppPreferences>): Prom
   tx.objectStore(STORES.META).put({ key: PREFERENCES_KEY, value: merged });
   await txDone(tx);
   return merged;
+}
+
+export async function getActivePracticeState(): Promise<ActivePracticeState | null> {
+  const db = await openDatabase();
+  const tx = db.transaction(STORES.META, 'readonly');
+  const record = await reqToPromise<{ key: string; value: ActivePracticeState } | undefined>(
+    tx.objectStore(STORES.META).get(ACTIVE_PRACTICE_KEY),
+  );
+  const value = record?.value;
+  if (
+    !value ||
+    value.version !== 1 ||
+    typeof value.moduleId !== 'string' ||
+    !value.currentTask ||
+    !value.session
+  ) {
+    return null;
+  }
+  return value;
+}
+
+export async function saveActivePracticeState(state: ActivePracticeState): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction(STORES.META, 'readwrite');
+  tx.objectStore(STORES.META).put({ key: ACTIVE_PRACTICE_KEY, value: state });
+  await txDone(tx);
+}
+
+export async function clearActivePracticeState(): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction(STORES.META, 'readwrite');
+  tx.objectStore(STORES.META).delete(ACTIVE_PRACTICE_KEY);
+  await txDone(tx);
 }
 
 export async function getRawModuleSettings(moduleId: string): Promise<Record<string, unknown> | null> {
@@ -130,10 +165,11 @@ export async function saveLearningUnitProgress(unit: LearningUnitProgress): Prom
 
 /**
  * Deletes a single training session and all attempt records belonging to it.
+ * Also clears a matching active/paused round snapshot so no stale resume entry remains.
  */
 export async function deleteTrainingSession(sessionId: string): Promise<void> {
   const db = await openDatabase();
-  const tx = db.transaction([STORES.SESSIONS, STORES.ATTEMPTS], 'readwrite');
+  const tx = db.transaction([STORES.SESSIONS, STORES.ATTEMPTS, STORES.META], 'readwrite');
   tx.objectStore(STORES.SESSIONS).delete(sessionId);
 
   const attemptIndex = tx.objectStore(STORES.ATTEMPTS).index('bySession');
@@ -141,6 +177,14 @@ export async function deleteTrainingSession(sessionId: string): Promise<void> {
   for (const key of keys) {
     tx.objectStore(STORES.ATTEMPTS).delete(key);
   }
+
+  const activeRecord = await reqToPromise<{ key: string; value: ActivePracticeState } | undefined>(
+    tx.objectStore(STORES.META).get(ACTIVE_PRACTICE_KEY),
+  );
+  if (activeRecord?.value?.session?.id === sessionId) {
+    tx.objectStore(STORES.META).delete(ACTIVE_PRACTICE_KEY);
+  }
+
   await txDone(tx);
 }
 
@@ -150,7 +194,13 @@ export async function deleteTrainingSession(sessionId: string): Promise<void> {
  */
 export async function resetModuleData(moduleId: string, includeSettings = false): Promise<void> {
   const db = await openDatabase();
-  const stores: string[] = [STORES.CARDS, STORES.SESSIONS, STORES.ATTEMPTS, STORES.LEARNING_PROGRESS];
+  const stores: string[] = [
+    STORES.CARDS,
+    STORES.SESSIONS,
+    STORES.ATTEMPTS,
+    STORES.LEARNING_PROGRESS,
+    STORES.META,
+  ];
   if (includeSettings) {
     stores.push(STORES.MODULE_SETTINGS);
   }
@@ -177,6 +227,13 @@ export async function resetModuleData(moduleId: string, includeSettings = false)
   );
   for (const key of learnKeys) tx.objectStore(STORES.LEARNING_PROGRESS).delete(key);
 
+  const activeRecord = await reqToPromise<{ key: string; value: ActivePracticeState } | undefined>(
+    tx.objectStore(STORES.META).get(ACTIVE_PRACTICE_KEY),
+  );
+  if (activeRecord?.value?.moduleId === moduleId) {
+    tx.objectStore(STORES.META).delete(ACTIVE_PRACTICE_KEY);
+  }
+
   if (includeSettings) {
     tx.objectStore(STORES.MODULE_SETTINGS).delete(moduleId);
   }
@@ -196,12 +253,15 @@ export async function clearAllData(keepPreferences = true): Promise<void> {
     STORES.LEARNING_PROGRESS,
     STORES.MODULE_SETTINGS,
   ];
-  if (!keepPreferences) {
-    storesToClear.push(STORES.META);
-  }
-  const tx = db.transaction(storesToClear, 'readwrite');
+  const txStores = [...storesToClear, STORES.META];
+  const tx = db.transaction(txStores, 'readwrite');
   for (const name of storesToClear) {
     tx.objectStore(name).clear();
+  }
+  if (keepPreferences) {
+    tx.objectStore(STORES.META).delete(ACTIVE_PRACTICE_KEY);
+  } else {
+    tx.objectStore(STORES.META).clear();
   }
   await txDone(tx);
 }

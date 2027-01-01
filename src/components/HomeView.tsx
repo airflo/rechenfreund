@@ -1,14 +1,25 @@
+import { useState } from 'react';
 import { LEARN_MODULES, PRACTICE_MODULES } from '../modules/registry';
-import { CompanionId, LearningUnitProgress, LeitnerCard } from '../storage/schema';
+import {
+  ActivePracticeState,
+  CompanionId,
+  LearningUnitProgress,
+  LeitnerCard,
+} from '../storage/schema';
+import { describeActivePracticeProgress } from '../utils/activePractice';
 import { COMPANION_INFO } from '../utils/messages';
 import { AnimalCompanion } from './AnimalCompanion';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface HomeViewProps {
   companion: CompanionId;
   cards: LeitnerCard[];
   learningProgress: LearningUnitProgress[];
   moduleConfigLabels: Record<string, string>;
+  activePractice: ActivePracticeState | null;
   onOpenPractice: (moduleId: string) => void;
+  onResumePractice: () => void;
+  onDiscardActivePractice: () => void;
   onOpenLearn: (moduleId: string) => void;
 }
 
@@ -17,10 +28,15 @@ export function HomeView({
   cards,
   learningProgress,
   moduleConfigLabels,
+  activePractice,
   onOpenPractice,
+  onResumePractice,
+  onDiscardActivePractice,
   onOpenLearn,
 }: HomeViewProps) {
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const info = COMPANION_INFO[companion];
+  const resumeSummary = activePractice ? describeActivePracticeProgress(activePractice) : null;
 
   const getMasteredCount = (moduleId: string) =>
     cards.filter((c) => c.moduleId === moduleId && c.box >= 4).length;
@@ -40,6 +56,61 @@ export function HomeView({
           <p>Was möchtest du heute ganz in Ruhe üben oder entdecken?</p>
         </div>
       </section>
+
+      {resumeSummary && (
+        <section className="resume-card" aria-labelledby="heading-resume">
+          <div className="resume-card__top">
+            <span
+              className="module-card__icon"
+              style={{
+                backgroundColor: resumeSummary.accentSoft,
+                color: resumeSummary.accentColor,
+                flexShrink: 0,
+              }}
+              aria-hidden="true"
+            >
+              {resumeSummary.moduleSymbol}
+            </span>
+            <div className="resume-card__info">
+              <span className="resume-card__badge">{resumeSummary.badgeLabel}</span>
+              <h2 id="heading-resume" className="resume-card__title">
+                {resumeSummary.headline}
+              </h2>
+              <p className="resume-card__meta">{resumeSummary.detail}</p>
+            </div>
+          </div>
+
+          {resumeSummary.isRound && resumeSummary.totalSteps !== null && (
+            <div className="round-dots" aria-hidden="true" style={{ justifyContent: 'flex-start' }}>
+              {Array.from({ length: resumeSummary.totalSteps }, (_, idx) => (
+                <span
+                  key={idx}
+                  className={`round-dot ${
+                    idx < resumeSummary.solvedCount
+                      ? 'round-dot--done'
+                      : idx === resumeSummary.solvedCount
+                        ? 'round-dot--current'
+                        : ''
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+
+          <div className="resume-card__actions">
+            <button type="button" className="btn-primary" onClick={onResumePractice}>
+              Runde fortsetzen
+            </button>
+            <button
+              type="button"
+              className="btn-soft-danger"
+              onClick={() => setConfirmDiscard(true)}
+            >
+              {resumeSummary.isRound ? 'Runde beenden' : 'Übung beenden'}
+            </button>
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="heading-practice">
         <h2 id="heading-practice" className="section-heading">
@@ -112,6 +183,15 @@ export function HomeView({
           })}
         </div>
       </section>
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        title={resumeSummary?.isRound ? 'Pausierte Runde beenden?' : 'Pausierte Übung beenden?'}
+        description="Die pausierte Stelle wird verworfen, damit du jederzeit frisch starten kannst. Alle bereits gelösten Aufgaben bleiben in deinem Zettelkasten gespeichert."
+        confirmLabel={resumeSummary?.isRound ? 'Runde beenden' : 'Übung beenden'}
+        onConfirm={onDiscardActivePractice}
+        onClose={() => setConfirmDiscard(false)}
+      />
     </main>
   );
 }

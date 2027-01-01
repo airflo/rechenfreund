@@ -2,8 +2,10 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetDbConnectionCache } from '../db';
 import {
+  clearActivePracticeState,
   clearAllData,
   deleteTrainingSession,
+  getActivePracticeState,
   getAllAttempts,
   getAllCards,
   getAllLearningProgress,
@@ -11,6 +13,7 @@ import {
   getAppPreferences,
   getRawModuleSettings,
   resetModuleData,
+  saveActivePracticeState,
   saveAppPreferences,
   saveAttempt,
   saveCard,
@@ -18,6 +21,51 @@ import {
   saveModuleSettings,
   saveSession,
 } from '../repository';
+import { ActivePracticeState } from '../schema';
+
+function makeActivePractice(overrides?: Partial<ActivePracticeState>): ActivePracticeState {
+  return {
+    version: 1,
+    moduleId: 'addition',
+    config: { range: 100, carryMode: 'mixed', mode: 'round', roundSize: 10 },
+    session: {
+      id: 'sess-active-1',
+      moduleId: 'addition',
+      startedAt: 1000,
+      endedAt: 2000,
+      mode: 'round',
+      configLabel: 'bis 100 · Gemischt · 10 Aufgaben',
+      configSnapshot: { range: 100, carryMode: 'mixed', mode: 'round', roundSize: 10 },
+      solvedCount: 2,
+      firstTryCount: 2,
+    },
+    currentTask: {
+      taskKey: 'addition:14+27:r100',
+      moduleId: 'addition',
+      operandA: 14,
+      operandB: 27,
+      operator: '+',
+      expectedAnswer: 41,
+      needsRemainderInput: false,
+      tags: ['range:100', 'carry:yes'],
+      hintText: 'Rechne erst 14 + 20 = 34 und dann + 7.',
+      difficultyBaseMs: 6000,
+    },
+    isReviewCard: false,
+    solvedCount: 2,
+    firstTryCount: 2,
+    recentKeys: ['addition:10+5:r100', 'addition:14+27:r100'],
+    tries: 1,
+    showHint: true,
+    revealedSolution: false,
+    answerInput: '',
+    remainderInput: '',
+    taskElapsedMs: 4200,
+    updatedAt: 2500,
+    paused: true,
+    ...overrides,
+  };
+}
 
 describe('IndexedDB repository', () => {
   beforeEach(async () => {
@@ -147,5 +195,45 @@ describe('IndexedDB repository', () => {
     expect(updated.companion).toBe('panda');
     expect(updated.onboardingCompleted).toBe(true);
     expect(updated.soundEnabled).toBe(true);
+  });
+
+  it('persists, loads, and clears active/paused practice state cleanly', async () => {
+    expect(await getActivePracticeState()).toBeNull();
+
+    const snapshot = makeActivePractice();
+    await saveActivePracticeState(snapshot);
+
+    const loaded = await getActivePracticeState();
+    expect(loaded).toEqual(snapshot);
+
+    await clearActivePracticeState();
+    expect(await getActivePracticeState()).toBeNull();
+  });
+
+  it('clears stale active practice state on matching session delete, module reset, and clearAllData(true) while keeping preferences', async () => {
+    await saveAppPreferences({ companion: 'otter', onboardingCompleted: true });
+    const snapshot = makeActivePractice();
+    await saveActivePracticeState(snapshot);
+
+    // Deleting an unrelated session keeps active state intact
+    await deleteTrainingSession('other-session');
+    expect(await getActivePracticeState()).not.toBeNull();
+
+    // Deleting the matching session clears active state
+    await deleteTrainingSession(snapshot.session.id);
+    expect(await getActivePracticeState()).toBeNull();
+
+    // Resetting an unrelated module keeps active state intact; resetting matching module clears it
+    await saveActivePracticeState(snapshot);
+    await resetModuleData('division', false);
+    expect(await getActivePracticeState()).not.toBeNull();
+    await resetModuleData('addition', false);
+    expect(await getActivePracticeState()).toBeNull();
+
+    // clearAllData(true) clears active practice state but preserves app preferences
+    await saveActivePracticeState(snapshot);
+    await clearAllData(true);
+    expect(await getActivePracticeState()).toBeNull();
+    expect((await getAppPreferences()).companion).toBe('otter');
   });
 });
