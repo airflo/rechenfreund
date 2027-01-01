@@ -1,11 +1,27 @@
 import { getModuleTitle } from '../modules/registry';
-import { AttemptRecord, LeitnerCard } from '../storage/schema';
+import {
+  AttemptRecord,
+  classifyAttemptOutcome,
+  LeitnerCard,
+  TrainingSession,
+} from '../storage/schema';
+import { isRevealedOnlyCard } from './leitner';
+
+export interface AttemptOutcomeBreakdown {
+  totalAttempts: number;
+  /** Independently solved tasks (solvedWithoutHint + solvedWithHint; excludes revealed solutions) */
+  solvedTotal: number;
+  solvedWithoutHint: number;
+  solvedWithHint: number;
+  revealedSolution: number;
+}
 
 export interface PatternInsight {
   id: string;
   moduleId: string;
   label: string;
   attemptCount: number;
+  revealedCount: number;
   firstTryRate: number; // 0..1
   avgResponseMs: number;
   status: 'strong' | 'growing' | 'practice';
@@ -18,6 +34,79 @@ export interface ModuleBoxSummary {
   title: string;
   boxes: [number, number, number, number, number];
   totalCards: number;
+  /** Cards currently queued in Fach 1 whose last interaction was viewing the solution */
+  lastRevealedCards: number;
+  /** Cards that have only ever had their solution revealed and were never solved yet */
+  revealedOnlyCards: number;
+}
+
+/**
+ * Classifies saved attempt records into "selbst gelöst", "mit Tipp gelöst", and "Lösung angesehen".
+ * Works seamlessly for both new and legacy AttemptRecords.
+ */
+export function summarizeAttemptOutcomes(attempts: AttemptRecord[]): AttemptOutcomeBreakdown {
+  let solvedWithoutHint = 0;
+  let solvedWithHint = 0;
+  let revealedSolution = 0;
+
+  for (const attempt of attempts) {
+    const kind = classifyAttemptOutcome(attempt);
+    if (kind === 'revealed-solution') {
+      revealedSolution += 1;
+    } else if (kind === 'solved-with-hint') {
+      solvedWithHint += 1;
+    } else {
+      solvedWithoutHint += 1;
+    }
+  }
+
+  return {
+    totalAttempts: attempts.length,
+    solvedTotal: solvedWithoutHint + solvedWithHint,
+    solvedWithoutHint,
+    solvedWithHint,
+    revealedSolution,
+  };
+}
+
+/**
+ * Returns an honest breakdown for a training session, staying backwards-compatible
+ * with legacy sessions created before revealedCount / hintSolvedCount were stored.
+ */
+export function summarizeSessionOutcomes(
+  session: TrainingSession,
+  sessionAttempts?: AttemptRecord[],
+): AttemptOutcomeBreakdown {
+  if (
+    session.revealedCount !== undefined ||
+    session.hintSolvedCount !== undefined ||
+    session.solvedWithoutHintCount !== undefined
+  ) {
+    const revealedSolution = session.revealedCount ?? 0;
+    const solvedWithHint = session.hintSolvedCount ?? 0;
+    const solvedWithoutHint =
+      session.solvedWithoutHintCount ?? Math.max(0, session.solvedCount - solvedWithHint);
+    const solvedTotal = solvedWithoutHint + solvedWithHint;
+    return {
+      totalAttempts: session.completedCount ?? solvedTotal + revealedSolution,
+      solvedTotal,
+      solvedWithoutHint,
+      solvedWithHint,
+      revealedSolution,
+    };
+  }
+
+  if (sessionAttempts && sessionAttempts.length > 0) {
+    return summarizeAttemptOutcomes(sessionAttempts);
+  }
+
+  return {
+    totalAttempts: session.solvedCount,
+    solvedTotal: session.solvedCount,
+    solvedWithoutHint: session.solvedCount,
+    solvedWithHint: 0,
+    revealedSolution: 0,
+  };
 }
 
 interface PatternBucket {
@@ -135,7 +224,10 @@ export function computePatternInsights(attempts: AttemptRecord[], minSamples = 3
       .slice(0, 25);
 
     const cleanFirstTry = recent.filter(
-      (a) => a.firstTryCorrect && !a.usedHint && !a.revealedSolution,
+      (a) => a.firstTryCorrect && classifyAttemptOutcome(a) === 'solved',
+    ).length;
+    const revealedCount = recent.filter(
+      (a) => classifyAttemptOutcome(a) === 'revealed-solution',
     ).length;
     const firstTryRate = cleanFirstTry / recent.length;
     const avgResponseMs = Math.round(
@@ -156,6 +248,7 @@ export function computePatternInsights(attempts: AttemptRecord[], minSamples = 3
       moduleId: bucket.moduleId,
       label: bucket.label,
       attemptCount: recent.length,
+      revealedCount,
       firstTryRate,
       avgResponseMs,
       status,
@@ -179,21 +272,40 @@ export function computePatternInsights(attempts: AttemptRecord[], minSamples = 3
 }
 
 export function summarizeBoxesByModule(cards: LeitnerCard[]): ModuleBoxSummary[] {
-  const byModule = new Map<string, [number, number, number, number, number]>();
+  const byModule = new Map<
+    string,
+    {
+      boxes: [number, number, number, number, number];
+      lastRevealedCards: number;
+      revealedOnlyCards: number;
+    }
+  >();
 
   for (const card of cards) {
-    let counts = byModule.get(card.moduleId);
-    if (!counts) {
-      counts = [0, 0, 0, 0, 0];
-      byModule.set(card.moduleId, counts);
+    let entry = byModule.get(card.moduleId);
+    if (!entry) {
+      entry = {
+        boxes: [0, 0, 0, 0, 0],
+        lastRevealedCards: 0,
+        revealedOnlyCards: 0,
+      };
+      byModule.set(card.moduleId, entry);
     }
-    counts[card.box - 1] += 1;
+    entry.boxes[card.box - 1] += 1;
+    if (card.lastOutcome === 'revealed-solution') {
+      entry.lastRevealedCards += 1;
+    }
+    if (isRevealedOnlyCard(card)) {
+      entry.revealedOnlyCards += 1;
+    }
   }
 
-  return Array.from(byModule.entries()).map(([moduleId, boxes]) => ({
+  return Array.from(byModule.entries()).map(([moduleId, entry]) => ({
     moduleId,
     title: getModuleTitle(moduleId),
-    boxes,
-    totalCards: boxes.reduce((a, b) => a + b, 0),
+    boxes: entry.boxes,
+    totalCards: entry.boxes.reduce((a, b) => a + b, 0),
+    lastRevealedCards: entry.lastRevealedCards,
+    revealedOnlyCards: entry.revealedOnlyCards,
   }));
 }

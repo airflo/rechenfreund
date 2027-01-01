@@ -8,6 +8,8 @@ interface PauseDialogProps {
   moduleTitle: string;
   mode: 'round' | 'free';
   solvedCount: number;
+  completedCount?: number;
+  revealedCount?: number;
   roundSize?: number;
   onContinue: () => void;
   onPause: () => void;
@@ -24,6 +26,8 @@ export function PauseDialog({
   moduleTitle,
   mode,
   solvedCount,
+  completedCount,
+  revealedCount = 0,
   roundSize = 10,
   onContinue,
   onPause,
@@ -103,13 +107,18 @@ export function PauseDialog({
     }
   };
 
-  const currentStep = Math.min(solvedCount + 1, roundSize);
+  const progressSteps = completedCount ?? solvedCount;
+  const currentStep = Math.min(progressSteps + 1, roundSize);
   const progressText =
     mode === 'round'
       ? `Du bist gerade bei Aufgabe ${currentStep} von ${roundSize} (${moduleTitle}). Möchtest du die Runde für später pausieren oder jetzt beenden?`
-      : solvedCount > 0
-        ? `Du hast bisher ${solvedCount} ${solvedCount === 1 ? 'Aufgabe' : 'Aufgaben'} geschafft (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
-        : `Du übst gerade ${moduleTitle}. Möchtest du für später pausieren oder die Übung beenden?`;
+      : solvedCount > 0 && revealedCount > 0
+        ? `Du hast bisher ${solvedCount} ${solvedCount === 1 ? 'Aufgabe' : 'Aufgaben'} gelöst und ${revealedCount} ${revealedCount === 1 ? 'Lösung' : 'Lösungen'} angesehen (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
+        : solvedCount > 0
+          ? `Du hast bisher ${solvedCount} ${solvedCount === 1 ? 'Aufgabe' : 'Aufgaben'} selbst gelöst (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
+          : revealedCount > 0
+            ? `Du hast dir bisher ${revealedCount} ${revealedCount === 1 ? 'Lösung' : 'Lösungen'} angeschaut (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
+            : `Du übst gerade ${moduleTitle}. Möchtest du für später pausieren oder die Übung beenden?`;
 
   return (
     <dialog

@@ -1,5 +1,5 @@
 import { PracticeModuleDefinition, PracticeTask } from '../modules/types';
-import { LeitnerCard } from '../storage/schema';
+import { classifyAttemptOutcome, LeitnerCard } from '../storage/schema';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -26,19 +26,30 @@ export interface AttemptOutcome {
 }
 
 /**
+ * Returns true if this Zettelkasten card has only ever had its solution revealed
+ * and has never been solved independently yet.
+ * Legacy cards without revealedCount/solvedCount return false so old progress is preserved.
+ */
+export function isRevealedOnlyCard(card: LeitnerCard): boolean {
+  return (card.revealedCount ?? 0) > 0 && (card.solvedCount ?? 0) === 0;
+}
+
+/**
  * Updates a Zettelkasten card based on accuracy, retries, hints, and silent thinking duration.
  * Never punishes harshly: slow-but-correct first attempts still stabilize gently.
+ * Cards whose solution was revealed stay in box 1 for repetition without incrementing solvedCount.
  */
 export function updateLeitnerCard(existing: LeitnerCard | undefined, outcome: AttemptOutcome): LeitnerCard {
   const now = outcome.now ?? Date.now();
   const prevBox: 1 | 2 | 3 | 4 | 5 = existing?.box ?? 1;
-  const firstTryClean = outcome.tries === 1 && !outcome.usedHint && !outcome.revealedSolution;
+  const outcomeKind = classifyAttemptOutcome(outcome);
+  const firstTryClean = outcome.tries === 1 && outcomeKind === 'solved';
   const isFluent = outcome.responseMs <= outcome.task.difficultyBaseMs;
 
   let nextBox: 1 | 2 | 3 | 4 | 5;
-  if (outcome.revealedSolution || outcome.tries >= 3) {
+  if (outcomeKind === 'revealed-solution' || outcome.tries >= 3) {
     nextBox = 1;
-  } else if (outcome.tries === 2 || outcome.usedHint) {
+  } else if (outcome.tries === 2 || outcomeKind === 'solved-with-hint') {
     nextBox = prevBox >= 3 ? 2 : 1;
   } else if (firstTryClean && isFluent) {
     nextBox = Math.min(5, prevBox + 1) as 1 | 2 | 3 | 4 | 5;
@@ -48,6 +59,13 @@ export function updateLeitnerCard(existing: LeitnerCard | undefined, outcome: At
   }
 
   const prevSeen = existing?.seenCount ?? 0;
+  // Backwards-compatible fallback for legacy cards created before solvedCount existed
+  const prevSolved =
+    existing?.solvedCount ??
+    (existing ? Math.max(existing.firstTryCount, existing.box >= 2 ? existing.seenCount : 0) : 0);
+  const prevHintSolved = existing?.hintSolvedCount ?? 0;
+  const prevRevealed = existing?.revealedCount ?? 0;
+
   const prevAvg = existing?.avgResponseMs ?? outcome.responseMs;
   const clampedMs = Math.max(400, Math.min(outcome.responseMs, 120_000));
   const avgResponseMs =
@@ -60,6 +78,10 @@ export function updateLeitnerCard(existing: LeitnerCard | undefined, outcome: At
     nextDueAt: now + BOX_INTERVAL_MS[nextBox],
     seenCount: prevSeen + 1,
     firstTryCount: (existing?.firstTryCount ?? 0) + (firstTryClean ? 1 : 0),
+    solvedCount: prevSolved + (outcomeKind === 'revealed-solution' ? 0 : 1),
+    hintSolvedCount: prevHintSolved + (outcomeKind === 'solved-with-hint' ? 1 : 0),
+    revealedCount: prevRevealed + (outcomeKind === 'revealed-solution' ? 1 : 0),
+    lastOutcome: outcomeKind,
     lastResponseMs: clampedMs,
     avgResponseMs,
     lastSeenAt: now,
@@ -87,7 +109,7 @@ export function selectNextTask<TConfig extends { mode: 'round' | 'free'; roundSi
   recentTaskKeys: string[],
   now = Date.now(),
   rng: () => number = Math.random,
-): { task: PracticeTask; fromReview: boolean; box: number | null } {
+): { task: PracticeTask; fromReview: boolean; reviewReason: 'due' | 'revealed' | null; box: number | null } {
   const recentSet = new Set(recentTaskKeys.slice(-4));
 
   const eligibleDueCards = moduleCards
@@ -139,7 +161,9 @@ export function selectNextTask<TConfig extends { mode: 'round' | 'free'; roundSi
         expectedRemainder: p.expectedRemainder,
       }),
     };
-    return { task, fromReview: true, box: pick.box };
+    const reviewReason: 'due' | 'revealed' =
+      pick.lastOutcome === 'revealed-solution' ? 'revealed' : 'due';
+    return { task, fromReview: true, reviewReason, box: pick.box };
   }
 
   // Generate a fresh task avoiding recent duplicates
@@ -148,5 +172,5 @@ export function selectNextTask<TConfig extends { mode: 'round' | 'free'; roundSi
     fresh = module.generateTask(config, rng);
   }
   const existing = moduleCards.find((c) => c.taskKey === fresh.taskKey);
-  return { task: fresh, fromReview: false, box: existing?.box ?? null };
+  return { task: fresh, fromReview: false, reviewReason: null, box: existing?.box ?? null };
 }

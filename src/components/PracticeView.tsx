@@ -26,6 +26,8 @@ import {
 import {
   ActivePracticeState,
   AppPreferences,
+  AttemptOutcomeKind,
+  classifyAttemptOutcome,
   LeitnerCard,
   TrainingSession,
 } from '../storage/schema';
@@ -83,6 +85,7 @@ export function PracticeView({
   // Active task state
   const [currentTask, setCurrentTask] = useState<PracticeTask | null>(null);
   const [isReviewCard, setIsReviewCard] = useState(false);
+  const [reviewReason, setReviewReason] = useState<'due' | 'revealed' | null>(null);
   const [answerInput, setAnswerInput] = useState('');
   const [remainderInput, setRemainderInput] = useState('');
   const [editingRemainder, setEditingRemainder] = useState(false);
@@ -103,6 +106,11 @@ export function PracticeView({
 
   // Session counters (no visible timer!)
   const [solvedCount, setSolvedCount] = useState(0);
+  const [completedCount, setCompletedCount] = useState(0);
+  const [solvedWithoutHintCount, setSolvedWithoutHintCount] = useState(0);
+  const [hintSolvedCount, setHintSolvedCount] = useState(0);
+  const [revealedCount, setRevealedCount] = useState(0);
+  const [roundOutcomes, setRoundOutcomes] = useState<AttemptOutcomeKind[]>([]);
   const [firstTryCount, setFirstTryCount] = useState(0);
   const sessionRef = useRef<TrainingSession | null>(null);
   const recentKeysRef = useRef<string[]>([]);
@@ -111,7 +119,8 @@ export function PracticeView({
   const pendingNextRef = useRef<{
     task: PracticeTask;
     fromReview: boolean;
-    nextSolved: number;
+    reviewReason: 'due' | 'revealed' | null;
+    nextCompleted: number;
   } | null>(null);
 
   // Silent background duration tracker with pause protection on tab switch / pause overlay
@@ -164,7 +173,13 @@ export function PracticeView({
         session: { ...sessionRef.current },
         currentTask,
         isReviewCard,
+        reviewReason,
         solvedCount,
+        completedCount,
+        solvedWithoutHintCount,
+        hintSolvedCount,
+        revealedCount,
+        roundOutcomes,
         firstTryCount,
         recentKeys: [...recentKeysRef.current],
         tries,
@@ -183,7 +198,13 @@ export function PracticeView({
       config,
       currentTask,
       isReviewCard,
+      reviewReason,
       solvedCount,
+      completedCount,
+      solvedWithoutHintCount,
+      hintSolvedCount,
+      revealedCount,
+      roundOutcomes,
       firstTryCount,
       tries,
       showHint,
@@ -226,9 +247,15 @@ export function PracticeView({
   }, [stage, isAdvancing, pauseDialogOpen, buildSnapshot]);
 
   const applyLoadedTask = useCallback(
-    (task: PracticeTask, fromReview: boolean, countSoFar: number) => {
+    (
+      task: PracticeTask,
+      fromReview: boolean,
+      nextReviewReason: 'due' | 'revealed' | null,
+      countSoFar: number,
+    ) => {
       setCurrentTask(task);
       setIsReviewCard(fromReview);
+      setReviewReason(nextReviewReason);
       setAnswerInput('');
       setRemainderInput('');
       setEditingRemainder(false);
@@ -261,15 +288,29 @@ export function PracticeView({
         configLabel: module.describeConfig(activeConfig),
         configSnapshot: { ...activeConfig },
         solvedCount: 0,
+        completedCount: 0,
+        solvedWithoutHintCount: 0,
+        hintSolvedCount: 0,
+        revealedCount: 0,
         firstTryCount: 0,
       };
-      const { task, fromReview } = selectNextTask(module, activeConfig, loadedCards, []);
+      const { task, fromReview, reviewReason: firstReviewReason } = selectNextTask(
+        module,
+        activeConfig,
+        loadedCards,
+        [],
+      );
       const nextRecentKeys = [task.taskKey];
 
       sessionRef.current = newSession;
       recentKeysRef.current = nextRecentKeys;
       setConfig(activeConfig);
       setSolvedCount(0);
+      setCompletedCount(0);
+      setSolvedWithoutHintCount(0);
+      setHintSolvedCount(0);
+      setRevealedCount(0);
+      setRoundOutcomes([]);
       setFirstTryCount(0);
       setPauseDialogOpen(false);
 
@@ -280,7 +321,13 @@ export function PracticeView({
         session: newSession,
         currentTask: task,
         isReviewCard: fromReview,
+        reviewReason: firstReviewReason,
         solvedCount: 0,
+        completedCount: 0,
+        solvedWithoutHintCount: 0,
+        hintSolvedCount: 0,
+        revealedCount: 0,
+        roundOutcomes: [],
         firstTryCount: 0,
         recentKeys: nextRecentKeys,
         tries: 0,
@@ -295,7 +342,7 @@ export function PracticeView({
       onDataChanged();
 
       setStage('playing');
-      applyLoadedTask(task, fromReview, 0);
+      applyLoadedTask(task, fromReview, firstReviewReason, 0);
     },
     [module, clearPendingAdvance, onDataChanged, applyLoadedTask],
   );
@@ -307,13 +354,26 @@ export function PracticeView({
       clearPendingAdvance();
 
       const normalized = module.normalizeConfig(saved.config);
+      const savedCompleted = saved.completedCount ?? saved.solvedCount;
+      const savedHint = saved.hintSolvedCount ?? 0;
+      const savedWithoutHint =
+        saved.solvedWithoutHintCount ?? Math.max(0, saved.solvedCount - savedHint);
+      const savedRevealed = saved.revealedCount ?? 0;
+      const savedOutcomes = saved.roundOutcomes ?? [];
+
       sessionRef.current = { ...saved.session };
       recentKeysRef.current = [...saved.recentKeys];
       setConfig(normalized);
       setSolvedCount(saved.solvedCount);
+      setCompletedCount(savedCompleted);
+      setSolvedWithoutHintCount(savedWithoutHint);
+      setHintSolvedCount(savedHint);
+      setRevealedCount(savedRevealed);
+      setRoundOutcomes(savedOutcomes);
       setFirstTryCount(saved.firstTryCount);
       setCurrentTask(saved.currentTask);
       setIsReviewCard(saved.isReviewCard);
+      setReviewReason(saved.reviewReason ?? (saved.isReviewCard ? 'due' : null));
       setAnswerInput(
         saved.revealedSolution
           ? String(saved.currentTask.expectedAnswer)
@@ -336,7 +396,7 @@ export function PracticeView({
             ? `Kein Problem! Die Lösung ist ${saved.currentTask.expectedAnswer} Rest ${saved.currentTask.expectedRemainder ?? 0}. Wir üben sie später noch einmal ganz in Ruhe.`
             : `Kein Problem! Die Lösung ist ${saved.currentTask.expectedAnswer}. Wir üben sie später einfach noch einmal in Ruhe.`
           : normalized.mode === 'round'
-            ? `Willkommen zurück! Weiter geht’s bei Aufgabe ${Math.min(saved.solvedCount + 1, normalized.roundSize)} von ${normalized.roundSize}.`
+            ? `Willkommen zurück! Weiter geht’s bei Aufgabe ${Math.min(savedCompleted + 1, normalized.roundSize)} von ${normalized.roundSize}.`
             : 'Willkommen zurück! Rechne einfach ganz in Ruhe weiter.',
       );
       setIsAdvancing(false);
@@ -445,6 +505,7 @@ export function PracticeView({
       pauseTaskTimer();
 
       const now = Date.now();
+      const outcomeKind = classifyAttemptOutcome(outcome);
       const existingCard = cards.find((c) => c.taskKey === currentTask.taskKey);
       const updatedCard = updateLeitnerCard(existingCard, {
         task: currentTask,
@@ -461,23 +522,41 @@ export function PracticeView({
       ];
       setCards(nextCards);
 
-      const firstTryClean =
-        outcome.tries === 1 && !outcome.usedHint && !outcome.revealedSolution;
-      const nextSolved = solvedCount + 1;
+      const firstTryClean = outcome.tries === 1 && outcomeKind === 'solved';
+      const nextCompleted = completedCount + 1;
+      const nextSolvedWithoutHint = solvedWithoutHintCount + (outcomeKind === 'solved' ? 1 : 0);
+      const nextHintSolved = hintSolvedCount + (outcomeKind === 'solved-with-hint' ? 1 : 0);
+      const nextRevealed = revealedCount + (outcomeKind === 'revealed-solution' ? 1 : 0);
+      const nextSolved = nextSolvedWithoutHint + nextHintSolved;
       const nextFirstTry = firstTryCount + (firstTryClean ? 1 : 0);
+      const nextOutcomes = [...roundOutcomes, outcomeKind];
+
+      setCompletedCount(nextCompleted);
+      setSolvedWithoutHintCount(nextSolvedWithoutHint);
+      setHintSolvedCount(nextHintSolved);
+      setRevealedCount(nextRevealed);
       setSolvedCount(nextSolved);
       setFirstTryCount(nextFirstTry);
+      setRoundOutcomes(nextOutcomes);
 
       const updatedSession: TrainingSession = {
         ...sessionRef.current,
         endedAt: now,
         solvedCount: nextSolved,
+        completedCount: nextCompleted,
+        solvedWithoutHintCount: nextSolvedWithoutHint,
+        hintSolvedCount: nextHintSolved,
+        revealedCount: nextRevealed,
         firstTryCount: nextFirstTry,
       };
       sessionRef.current = updatedSession;
 
-      const finishedRound = config.mode === 'round' && nextSolved >= config.roundSize;
-      let nextSelection: { task: PracticeTask; fromReview: boolean } | null = null;
+      const finishedRound = config.mode === 'round' && nextCompleted >= config.roundSize;
+      let nextSelection: {
+        task: PracticeTask;
+        fromReview: boolean;
+        reviewReason: 'due' | 'revealed' | null;
+      } | null = null;
       let nextRecentKeys = recentKeysRef.current;
 
       if (!finishedRound) {
@@ -487,7 +566,8 @@ export function PracticeView({
         pendingNextRef.current = {
           task: nextSelection.task,
           fromReview: nextSelection.fromReview,
-          nextSolved,
+          reviewReason: nextSelection.reviewReason,
+          nextCompleted,
         };
       } else {
         pendingNextRef.current = null;
@@ -507,6 +587,7 @@ export function PracticeView({
           tries: outcome.tries,
           usedHint: outcome.usedHint,
           revealedSolution: outcome.revealedSolution,
+          outcome: outcomeKind,
           responseMs: outcome.responseMs,
           tags: currentTask.tags,
           timestamp: now,
@@ -520,7 +601,13 @@ export function PracticeView({
               session: updatedSession,
               currentTask: nextSelection!.task,
               isReviewCard: nextSelection!.fromReview,
+              reviewReason: nextSelection!.reviewReason,
               solvedCount: nextSolved,
+              completedCount: nextCompleted,
+              solvedWithoutHintCount: nextSolvedWithoutHint,
+              hintSolvedCount: nextHintSolved,
+              revealedCount: nextRevealed,
+              roundOutcomes: nextOutcomes,
               firstTryCount: nextFirstTry,
               recentKeys: nextRecentKeys,
               tries: 0,
@@ -549,7 +636,12 @@ export function PracticeView({
         } else if (pendingNextRef.current) {
           const pending = pendingNextRef.current;
           pendingNextRef.current = null;
-          applyLoadedTask(pending.task, pending.fromReview, pending.nextSolved);
+          applyLoadedTask(
+            pending.task,
+            pending.fromReview,
+            pending.reviewReason,
+            pending.nextCompleted,
+          );
         }
       }, delayMs);
     },
@@ -558,7 +650,11 @@ export function PracticeView({
       currentTask,
       config,
       cards,
-      solvedCount,
+      completedCount,
+      solvedWithoutHintCount,
+      hintSolvedCount,
+      revealedCount,
+      roundOutcomes,
       firstTryCount,
       onDataChanged,
       preferences.soundEnabled,
@@ -658,7 +754,12 @@ export function PracticeView({
       const pending = pendingNextRef.current;
       if (!pending) return;
       clearPendingAdvance();
-      applyLoadedTask(pending.task, pending.fromReview, pending.nextSolved);
+      applyLoadedTask(
+        pending.task,
+        pending.fromReview,
+        pending.reviewReason,
+        pending.nextCompleted,
+      );
     }
     pauseTaskTimer();
     setPauseDialogOpen(true);
@@ -755,18 +856,23 @@ export function PracticeView({
 
               {resumableForModule.isRound && resumableForModule.totalSteps !== null && (
                 <div className="round-dots" aria-hidden="true" style={{ justifyContent: 'flex-start' }}>
-                  {Array.from({ length: resumableForModule.totalSteps }, (_, idx) => (
-                    <span
-                      key={idx}
-                      className={`round-dot ${
-                        idx < resumableForModule.solvedCount
-                          ? 'round-dot--done'
-                          : idx === resumableForModule.solvedCount
-                            ? 'round-dot--current'
-                            : ''
-                      }`}
-                    />
-                  ))}
+                  {Array.from({ length: resumableForModule.totalSteps }, (_, idx) => {
+                    const outcome = resumableForModule.roundOutcomes[idx];
+                    return (
+                      <span
+                        key={idx}
+                        className={`round-dot ${
+                          idx < resumableForModule.completedCount
+                            ? outcome === 'revealed-solution'
+                              ? 'round-dot--revealed'
+                              : 'round-dot--done'
+                            : idx === resumableForModule.completedCount
+                              ? 'round-dot--current'
+                              : ''
+                        }`}
+                      />
+                    );
+                  })}
                 </div>
               )}
 
@@ -989,6 +1095,14 @@ export function PracticeView({
 
   // Stage 3: Cozy Round Celebration
   if (stage === 'finished') {
+    const showBreakdown = hintSolvedCount > 0 || revealedCount > 0;
+    const finishedMessage =
+      revealedCount === 0 && hintSolvedCount === 0
+        ? `Du hast alle ${solvedCount} Aufgaben ganz selbstständig gelöst. Dein Zettelkasten hat sich gemerkt, was schon richtig gut lief!`
+        : solvedCount > 0
+          ? `Du hast ${solvedCount} ${solvedCount === 1 ? 'Aufgabe' : 'Aufgaben'} selbstständig gelöst${hintSolvedCount > 0 ? ` (davon ${hintSolvedCount} mit Tipp)` : ''}.${revealedCount > 0 ? ` ${revealedCount === 1 ? '1 Aufgabe mit angesehener Lösung ist' : `${revealedCount} Aufgaben mit angesehener Lösung sind`} im Zettelkasten zum Wiederholen vorgemerkt.` : ''}`
+          : `Du hast dir ${revealedCount} ${revealedCount === 1 ? 'Lösung' : 'Lösungen'} in Ruhe angeschaut. Dein Zettelkasten merkt sie sich, damit wir sie später noch einmal gemeinsam üben!`;
+
     return (
       <>
         <FireworksOverlay
@@ -1007,11 +1121,28 @@ export function PracticeView({
         <main className="main-content" style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
           <div className="card" style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', padding: '28px 20px' }}>
             <AnimalCompanion companion={preferences.companion} mood="celebrate" size={110} />
-            <h1 style={{ fontSize: '1.6rem', fontWeight: 900 }}>Wunderbar gemacht!</h1>
+            <h1 style={{ fontSize: '1.6rem', fontWeight: 900 }}>
+              {solvedCount > 0 ? 'Wunderbar gemacht!' : 'Runde abgeschlossen!'}
+            </h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '1rem' }}>
-              Du hast {solvedCount} Aufgaben ganz in deinem eigenen Tempo geschafft. Dein Zettelkasten
-              hat sich gemerkt, was schon richtig gut lief!
+              {finishedMessage}
             </p>
+            {showBreakdown && (
+              <div className="outcome-breakdown" aria-label="Ergebnis dieser Runde">
+                <div className="outcome-pill outcome-pill--solved">
+                  <span className="outcome-pill__count">{solvedWithoutHintCount}</span>
+                  <span>Selbst gelöst</span>
+                </div>
+                <div className="outcome-pill outcome-pill--hint">
+                  <span className="outcome-pill__count">{hintSolvedCount}</span>
+                  <span>Mit Tipp gelöst</span>
+                </div>
+                <div className="outcome-pill outcome-pill--revealed">
+                  <span className="outcome-pill__count">{revealedCount}</span>
+                  <span>Lösung angesehen</span>
+                </div>
+              </div>
+            )}
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '6px' }}>
               <button
                 type="button"
@@ -1041,6 +1172,17 @@ export function PracticeView({
         ? 'companion-speech--encourage'
         : '';
 
+  const playingTitle =
+    config.mode === 'free'
+      ? solvedCount > 0 && revealedCount > 0
+        ? `${solvedCount} geschafft · ${revealedCount} angesehen`
+        : solvedCount > 0
+          ? `${solvedCount} geschafft`
+          : revealedCount > 0
+            ? `${revealedCount} ${revealedCount === 1 ? 'Lösung' : 'Lösungen'} angesehen`
+            : 'Freies Üben'
+      : `Aufgabe ${Math.min(completedCount + 1, config.roundSize)} von ${config.roundSize}`;
+
   return (
     <div className="practice-playing-shell">
       <FireworksOverlay
@@ -1058,11 +1200,7 @@ export function PracticeView({
           <span aria-hidden="true">⏸</span> Pause
         </button>
         <span className="top-bar__title" style={{ fontSize: '0.98rem' }}>
-          {config.mode === 'free'
-            ? solvedCount === 0
-              ? 'Freies Üben'
-              : `${solvedCount} geschafft`
-            : `Aufgabe ${Math.min(solvedCount + 1, config.roundSize)} von ${config.roundSize}`}
+          {playingTitle}
         </span>
         <button
           type="button"
@@ -1077,18 +1215,23 @@ export function PracticeView({
       <div className="practice-stage">
         {config.mode === 'round' && (
           <div className="round-dots" aria-hidden="true">
-            {Array.from({ length: config.roundSize }, (_, idx) => (
-              <span
-                key={idx}
-                className={`round-dot ${
-                  idx < solvedCount
-                    ? 'round-dot--done'
-                    : idx === solvedCount
-                      ? 'round-dot--current'
-                      : ''
-                }`}
-              />
-            ))}
+            {Array.from({ length: config.roundSize }, (_, idx) => {
+              const outcome = roundOutcomes[idx];
+              return (
+                <span
+                  key={idx}
+                  className={`round-dot ${
+                    idx < completedCount
+                      ? outcome === 'revealed-solution'
+                        ? 'round-dot--revealed'
+                        : 'round-dot--done'
+                      : idx === completedCount
+                        ? 'round-dot--current'
+                        : ''
+                  }`}
+                />
+              );
+            })}
           </div>
         )}
 
@@ -1104,7 +1247,13 @@ export function PracticeView({
             aria-label="Aktuelle Rechenaufgabe"
           >
             {isReviewCard && (
-              <span className="task-card__tag">Aus deinem Zettelkasten</span>
+              <span
+                className={`task-card__tag ${reviewReason === 'revealed' ? 'task-card__tag--review' : ''}`}
+              >
+                {reviewReason === 'revealed'
+                  ? '👀 Lösung angesehen · noch mal probieren'
+                  : 'Aus deinem Zettelkasten'}
+              </span>
             )}
 
             <div className="task-equation">
@@ -1218,6 +1367,8 @@ export function PracticeView({
         moduleTitle={module.title}
         mode={config.mode}
         solvedCount={solvedCount}
+        completedCount={completedCount}
+        revealedCount={revealedCount}
         roundSize={config.roundSize}
         onContinue={handleContinueFromPause}
         onPause={handlePauseSession}

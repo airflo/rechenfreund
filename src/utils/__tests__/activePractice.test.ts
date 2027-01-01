@@ -70,7 +70,7 @@ describe('activePractice helpers', () => {
     expect(summary?.headline).toBe('Weiter geht’s bei Aufgabe 1 von 10');
   });
 
-  it('describes free practice progress cleanly', () => {
+  it('describes free practice progress cleanly for solved and revealed-only sessions', () => {
     const freeState = buildState({
       config: { range: 10, carryMode: 'without', mode: 'free', roundSize: 10 },
       session: {
@@ -91,7 +91,44 @@ describe('activePractice helpers', () => {
     const summary = describeActivePracticeProgress(freeState);
     expect(summary?.isRound).toBe(false);
     expect(summary?.badgeLabel).toBe('Pausierte Übung');
-    expect(summary?.headline).toBe('Weiter geht’s nach 4 Aufgaben');
+    expect(summary?.headline).toBe('Weiter geht’s nach 4 gelösten Aufgaben');
     expect(summary?.totalSteps).toBeNull();
+
+    const revealedOnlyFree = buildState({
+      config: { range: 10, carryMode: 'without', mode: 'free', roundSize: 10 },
+      session: {
+        id: 'sess-free-rev',
+        moduleId: 'addition',
+        startedAt: 1000,
+        endedAt: 2000,
+        mode: 'free',
+        configLabel: 'bis 10 · Freies Üben',
+        configSnapshot: {},
+        solvedCount: 0,
+        completedCount: 1,
+        revealedCount: 1,
+        firstTryCount: 0,
+      },
+      solvedCount: 0,
+      completedCount: 1,
+      revealedCount: 1,
+      paused: true,
+    });
+
+    const revSummary = describeActivePracticeProgress(revealedOnlyFree);
+    expect(revSummary?.headline).toBe('Weiter geht’s beim freien Üben (1 Lösung angesehen)');
+
+    // Round mode uses completedCount for step advancement and completion check
+    const roundWithRevealed = buildState({
+      solvedCount: 2,
+      completedCount: 3,
+      revealedCount: 1,
+    });
+    expect(describeActivePracticeProgress(roundWithRevealed)?.headline).toBe(
+      'Weiter geht’s bei Aufgabe 4 von 10',
+    );
+    expect(isResumablePracticeState(buildState({ solvedCount: 7, completedCount: 10 }))).toBe(
+      false,
+    );
   });
 });
