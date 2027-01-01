@@ -4,12 +4,14 @@ export interface AppPreferences {
   soundEnabled: boolean;
   reducedMotion: boolean;
   companion: CompanionId;
+  onboardingCompleted: boolean;
 }
 
 export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   soundEnabled: true,
   reducedMotion: false,
   companion: 'fox',
+  onboardingCompleted: false,
 };
 
 export interface ModuleSettingRecord {

@@ -3,6 +3,7 @@ import { AnalyticsView } from './components/AnalyticsView';
 import { HomeView } from './components/HomeView';
 import { LearnEinmaleinsView } from './components/LearnEinmaleinsView';
 import { LearnVerliebteZahlenView } from './components/LearnVerliebteZahlenView';
+import { OnboardingView } from './components/OnboardingView';
 import { PracticeView } from './components/PracticeView';
 import { SettingsView } from './components/SettingsView';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -41,6 +42,8 @@ type ActiveRoute =
 export function App() {
   const [route, setRoute] = useState<ActiveRoute>({ type: 'tab', tab: 'home' });
   const [preferences, setPreferences] = useState<AppPreferences>(DEFAULT_APP_PREFERENCES);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const [replayingOnboarding, setReplayingOnboarding] = useState(false);
   const [cards, setCards] = useState<LeitnerCard[]>([]);
   const [sessions, setSessions] = useState<TrainingSession[]>([]);
   const [attempts, setAttempts] = useState<AttemptRecord[]>([]);
@@ -68,6 +71,7 @@ export function App() {
     );
 
     setPreferences(prefs);
+    setPrefsLoaded(true);
     setCards(allCards);
     setSessions(allSessions);
     setAttempts(allAttempts);
@@ -85,8 +89,29 @@ export function App() {
   }, []);
 
   const isPracticeRoute = route.type === 'practice';
+  const showOnboarding = prefsLoaded && (!preferences.onboardingCompleted || replayingOnboarding);
   const showUpdateBanner =
-    appUpdate.needRefresh && !appUpdate.bannerDismissed && !isPracticeRoute;
+    appUpdate.needRefresh && !appUpdate.bannerDismissed && !isPracticeRoute && !showOnboarding;
+
+  if (!prefsLoaded) {
+    return <div className="app-shell" />;
+  }
+
+  if (showOnboarding) {
+    return (
+      <div className={`app-shell ${preferences.reducedMotion ? '' : 'motion-enabled'}`}>
+        <OnboardingView
+          preferences={preferences}
+          onSelectCompanion={(companion) => handleUpdatePreferences({ companion })}
+          onFinish={() => {
+            handleUpdatePreferences({ onboardingCompleted: true });
+            setReplayingOnboarding(false);
+            setRoute({ type: 'tab', tab: 'home' });
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div
@@ -185,6 +210,7 @@ export function App() {
               preferences={preferences}
               appUpdate={appUpdate}
               onUpdatePreferences={handleUpdatePreferences}
+              onReplayOnboarding={() => setReplayingOnboarding(true)}
               onDataChanged={() => void refreshData()}
             />
           )}

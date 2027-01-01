@@ -11,6 +11,7 @@ interface SettingsViewProps {
   preferences: AppPreferences;
   appUpdate: AppUpdateState;
   onUpdatePreferences: (patch: Partial<AppPreferences>) => void;
+  onReplayOnboarding: () => void;
   onDataChanged: () => void;
 }
 
@@ -20,6 +21,7 @@ export function SettingsView({
   preferences,
   appUpdate,
   onUpdatePreferences,
+  onReplayOnboarding,
   onDataChanged,
 }: SettingsViewProps) {
   const [moduleToReset, setModuleToReset] = useState<{ id: string; title: string } | null>(null);
@@ -104,6 +106,15 @@ export function SettingsView({
             </button>
           </div>
         </div>
+
+        <button
+          type="button"
+          className="btn-secondary"
+          style={{ inlineSize: '100%' }}
+          onClick={onReplayOnboarding}
+        >
+          👋 Begrüßung &amp; Intro noch mal ansehen
+        </button>
       </div>
 
       {/* PWA App Updates section */}

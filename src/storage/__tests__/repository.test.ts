@@ -135,4 +135,17 @@ describe('IndexedDB repository', () => {
     expect((await getAllLearningProgress()).length).toBe(1);
     expect((await getAppPreferences()).companion).toBe('owl');
   });
+
+  it('defaults onboardingCompleted to false and persists completion without losing companion choice', async () => {
+    const initial = await getAppPreferences();
+    expect(initial.onboardingCompleted).toBe(false);
+
+    await saveAppPreferences({ companion: 'panda' });
+    await saveAppPreferences({ onboardingCompleted: true });
+
+    const updated = await getAppPreferences();
+    expect(updated.companion).toBe('panda');
+    expect(updated.onboardingCompleted).toBe(true);
+    expect(updated.soundEnabled).toBe(true);
+  });
 });

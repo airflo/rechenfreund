@@ -1,11 +1,34 @@
 import { CompanionId } from '../storage/schema';
 
-export const COMPANION_INFO: Record<CompanionId, { name: string; species: string }> = {
-  fox: { name: 'Fiete', species: 'Fuchs' },
-  owl: { name: 'Mila', species: 'Eule' },
-  hedgehog: { name: 'Bruno', species: 'Igel' },
-  panda: { name: 'Lotta', species: 'Panda' },
-  otter: { name: 'Emil', species: 'Otter' },
+export const COMPANION_INFO: Record<
+  CompanionId,
+  { name: string; species: string; tagline: string }
+> = {
+  fox: {
+    name: 'Fiete',
+    species: 'Fuchs',
+    tagline: 'Freut sich über jeden einzelnen Versuch.',
+  },
+  owl: {
+    name: 'Mila',
+    species: 'Eule',
+    tagline: 'Hat immer einen schlauen Tipp parat.',
+  },
+  hedgehog: {
+    name: 'Bruno',
+    species: 'Igel',
+    tagline: 'Mag es ganz gemütlich und ohne Eile.',
+  },
+  panda: {
+    name: 'Lotta',
+    species: 'Panda',
+    tagline: 'Feiert kleine und große Erfolge mit dir.',
+  },
+  otter: {
+    name: 'Emil',
+    species: 'Otter',
+    tagline: 'Bleibt bei kniffligen Aufgaben ganz gelassen.',
+  },
 };
 
 const CORRECT_MESSAGES = [
