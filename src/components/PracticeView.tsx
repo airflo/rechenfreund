@@ -47,12 +47,17 @@ import { PauseDialog } from './PauseDialog';
 
 interface PracticeViewProps {
   moduleId: string;
+  routeStage: 'setup' | 'playing';
   initialConfigOverride?: Record<string, unknown> | null;
   autoStart?: boolean;
   resumeOnMount?: boolean;
   activePractice: ActivePracticeState | null;
   preferences: AppPreferences;
   onToggleSound: () => void;
+  onEnterRound: () => void;
+  onLeaveRoundToSetup: () => void;
+  onReplaceWithSetup: () => void;
+  onActivePracticeSnapshot: (snapshot: ActivePracticeState) => void;
   onDiscardActivePractice: () => void;
   onExit: () => void;
   onDataChanged: () => void;
@@ -62,12 +67,17 @@ type Stage = 'setup' | 'playing' | 'finished';
 
 export function PracticeView({
   moduleId,
+  routeStage,
   initialConfigOverride,
   autoStart = false,
   resumeOnMount = false,
   activePractice,
   preferences,
   onToggleSound,
+  onEnterRound,
+  onLeaveRoundToSetup,
+  onReplaceWithSetup,
+  onActivePracticeSnapshot,
   onDiscardActivePractice,
   onExit,
   onDataChanged,
@@ -272,8 +282,57 @@ export function PracticeView({
     [startTaskTimer],
   );
 
+  const buildPausedSnapshot = useCallback((): ActivePracticeState | null => {
+    if (isAdvancing && pendingNextRef.current) {
+      const pending = pendingNextRef.current;
+      return buildSnapshot({
+        currentTask: pending.task,
+        isReviewCard: pending.fromReview,
+        reviewReason: pending.reviewReason,
+        completedCount: pending.nextCompleted,
+        tries: 0,
+        showHint: false,
+        revealedSolution: false,
+        answerInput: '',
+        remainderInput: '',
+        taskElapsedMs: 0,
+        updatedAt: Date.now(),
+        paused: true,
+      });
+    }
+    return buildSnapshot({ paused: true });
+  }, [isAdvancing, buildSnapshot]);
+
+  const stageRef = useRef<Stage>(stage);
+  stageRef.current = stage;
+  const routeStageRef = useRef<'setup' | 'playing'>(routeStage);
+  routeStageRef.current = routeStage;
+  const buildPausedSnapshotRef = useRef(buildPausedSnapshot);
+  buildPausedSnapshotRef.current = buildPausedSnapshot;
+  const onActivePracticeSnapshotRef = useRef(onActivePracticeSnapshot);
+  onActivePracticeSnapshotRef.current = onActivePracticeSnapshot;
+  const onDataChangedRef = useRef(onDataChanged);
+  onDataChangedRef.current = onDataChanged;
+
+  // Auto-pause and persist running progress if PracticeView unmounts during an active round (e.g. Browser Back to Home)
+  useEffect(() => {
+    return () => {
+      if (stageRef.current === 'playing' && !exitingSessionRef.current) {
+        const snapshot = buildPausedSnapshotRef.current();
+        if (snapshot) {
+          onActivePracticeSnapshotRef.current(snapshot);
+          void saveActivePracticeState(snapshot).then(() => onDataChangedRef.current());
+        }
+      }
+    };
+  }, []);
+
   const beginSession = useCallback(
-    async (activeConfig: any, loadedCards: LeitnerCard[]) => {
+    async (
+      activeConfig: any,
+      loadedCards: LeitnerCard[],
+      options?: { skipHistoryPush?: boolean },
+    ) => {
       if (!module) return;
       exitingSessionRef.current = false;
       clearPendingAdvance();
@@ -315,7 +374,7 @@ export function PracticeView({
       setFirstTryCount(0);
       setPauseDialogOpen(false);
 
-      await saveActivePracticeState({
+      const initialSnapshot: ActivePracticeState = {
         version: 1,
         moduleId: module.id,
         config: { ...activeConfig },
@@ -339,17 +398,22 @@ export function PracticeView({
         taskElapsedMs: 0,
         updatedAt: now,
         paused: false,
-      });
+      };
+      onActivePracticeSnapshot(initialSnapshot);
+      await saveActivePracticeState(initialSnapshot);
       onDataChanged();
 
       setStage('playing');
       applyLoadedTask(task, fromReview, firstReviewReason, 0);
+      if (!options?.skipHistoryPush && routeStageRef.current !== 'playing') {
+        onEnterRound();
+      }
     },
-    [module, clearPendingAdvance, onDataChanged, applyLoadedTask],
+    [module, clearPendingAdvance, onActivePracticeSnapshot, onDataChanged, applyLoadedTask, onEnterRound],
   );
 
   const resumeSession = useCallback(
-    async (saved: ActivePracticeState) => {
+    async (saved: ActivePracticeState, options?: { skipHistoryPush?: boolean }) => {
       if (!module || !isResumablePracticeState(saved)) return;
       exitingSessionRef.current = false;
       clearPendingAdvance();
@@ -404,16 +468,21 @@ export function PracticeView({
       setPauseDialogOpen(false);
       startTaskTimer(saved.taskElapsedMs ?? 0);
 
-      await saveActivePracticeState({
+      const resumedSnapshot: ActivePracticeState = {
         ...saved,
         config: { ...normalized },
         paused: false,
         updatedAt: Date.now(),
-      });
+      };
+      onActivePracticeSnapshot(resumedSnapshot);
+      await saveActivePracticeState(resumedSnapshot);
       onDataChanged();
       setStage('playing');
+      if (!options?.skipHistoryPush && routeStageRef.current !== 'playing') {
+        onEnterRound();
+      }
     },
-    [module, clearPendingAdvance, startTaskTimer, onDataChanged],
+    [module, clearPendingAdvance, startTaskTimer, onActivePracticeSnapshot, onDataChanged, onEnterRound],
   );
 
   const didAutoInitRef = useRef(false);
@@ -441,13 +510,20 @@ export function PracticeView({
       if (didAutoInitRef.current) return;
       didAutoInitRef.current = true;
 
-      if (
-        resumeOnMount &&
-        savedActive &&
-        savedActive.moduleId === module.id &&
-        isResumablePracticeState(savedActive)
-      ) {
-        void resumeSession(savedActive);
+      if (resumeOnMount || routeStageRef.current === 'playing') {
+        if (
+          savedActive &&
+          savedActive.moduleId === module.id &&
+          isResumablePracticeState(savedActive)
+        ) {
+          void resumeSession(savedActive, { skipHistoryPush: routeStageRef.current === 'playing' });
+        } else if (autoStart) {
+          void beginSession(normalized, modCards, {
+            skipHistoryPush: routeStageRef.current === 'playing',
+          });
+        } else if (routeStageRef.current === 'playing') {
+          onReplaceWithSetup();
+        }
       } else if (autoStart) {
         void beginSession(normalized, modCards);
       }
@@ -456,7 +532,69 @@ export function PracticeView({
     return () => {
       cancelled = true;
     };
-  }, [module, initialConfigOverride, autoStart, resumeOnMount, beginSession, resumeSession]);
+  }, [
+    module,
+    initialConfigOverride,
+    autoStart,
+    resumeOnMount,
+    beginSession,
+    resumeSession,
+    onReplaceWithSetup,
+  ]);
+
+  const prevRouteStageRef = useRef<'setup' | 'playing'>(routeStage);
+
+  // Keep local stage aligned with browser Back/Forward transitions without losing progress
+  useEffect(() => {
+    if (routeStage === prevRouteStageRef.current) return;
+    prevRouteStageRef.current = routeStage;
+    if (!configLoaded || !module) return;
+
+    if (routeStage === 'setup') {
+      if (stage === 'playing') {
+        pauseTaskTimer();
+        const snapshot = buildPausedSnapshot();
+        clearPendingAdvance();
+        setPauseDialogOpen(false);
+        setIsAdvancing(false);
+        setStage('setup');
+        if (snapshot) {
+          onActivePracticeSnapshot(snapshot);
+          void saveActivePracticeState(snapshot).then(() => onDataChanged());
+        }
+      } else if (stage === 'finished') {
+        setStage('setup');
+      }
+      return;
+    }
+
+    if (routeStage === 'playing' && stage === 'setup') {
+      let cancelled = false;
+      void getActivePracticeState().then((saved) => {
+        if (cancelled) return;
+        if (saved && saved.moduleId === module.id && isResumablePracticeState(saved)) {
+          void resumeSession(saved, { skipHistoryPush: true });
+        } else {
+          onReplaceWithSetup();
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [
+    routeStage,
+    configLoaded,
+    module,
+    stage,
+    pauseTaskTimer,
+    buildPausedSnapshot,
+    clearPendingAdvance,
+    onActivePracticeSnapshot,
+    onDataChanged,
+    resumeSession,
+    onReplaceWithSetup,
+  ]);
 
   const updateConfig = useCallback(
     (patch: Record<string, unknown>) => {
@@ -571,6 +709,7 @@ export function PracticeView({
           nextCompleted,
         };
       } else {
+        exitingSessionRef.current = true;
         pendingNextRef.current = null;
       }
 
@@ -783,6 +922,7 @@ export function PracticeView({
     clearPendingAdvance();
     const snapshot = buildSnapshot({ paused: true });
     if (snapshot) {
+      onActivePracticeSnapshot(snapshot);
       void saveActivePracticeState(snapshot).then(() => {
         onDataChanged();
         onExit();
@@ -801,6 +941,7 @@ export function PracticeView({
     setIsAdvancing(false);
     onDiscardActivePractice();
     setStage('setup');
+    onLeaveRoundToSetup();
   };
 
   if (!module || !configLoaded || !config) {
@@ -1177,7 +1318,14 @@ export function PracticeView({
               >
                 Noch eine kleine Runde
               </button>
-              <button type="button" className="btn-secondary" onClick={() => setStage('setup')}>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  setStage('setup');
+                  onLeaveRoundToSetup();
+                }}
+              >
                 Einstellungen anpassen
               </button>
               <button type="button" className="btn-secondary" onClick={onExit}>
