@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AppPreferences, CompanionId } from '../storage/schema';
 import { COMPANION_INFO } from '../utils/messages';
 import { playCelebrationSound, playCorrectSound } from '../utils/sound';
+import { useScrollToTop } from '../utils/useScrollToTop';
 import { AnimalCompanion } from './AnimalCompanion';
 
 interface OnboardingViewProps {
@@ -20,6 +21,8 @@ export function OnboardingView({
 }: OnboardingViewProps) {
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [justPicked, setJustPicked] = useState<CompanionId | null>(null);
+
+  useScrollToTop(step);
 
   const selectedInfo = COMPANION_INFO[preferences.companion];
 

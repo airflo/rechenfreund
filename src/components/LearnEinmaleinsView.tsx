@@ -3,6 +3,7 @@ import { EINMALEINS_ROWS, EinmaleinsRow } from '../modules/learn/einmaleins';
 import { getLearningProgressByModule, saveLearningUnitProgress } from '../storage/repository';
 import { AppPreferences, LearningUnitProgress } from '../storage/schema';
 import { playCelebrationSound } from '../utils/sound';
+import { useScrollToTop } from '../utils/useScrollToTop';
 import { AnimalCompanion } from './AnimalCompanion';
 import { FireworksOverlay } from './FireworksOverlay';
 
@@ -24,6 +25,8 @@ export function LearnEinmaleinsView({
   const [hideAnswers, setHideAnswers] = useState(false);
   const [revealedFactors, setRevealedFactors] = useState<Set<number>>(new Set());
   const [burstKey, setBurstKey] = useState(0);
+
+  useScrollToTop(selectedRow ? `row-${selectedRow.row}` : 'overview');
 
   useEffect(() => {
     void getLearningProgressByModule('learn-einmaleins').then((items) => {

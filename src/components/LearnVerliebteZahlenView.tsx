@@ -3,6 +3,7 @@ import { VERLIEBTE_ZAHLEN_UNITS, VerliebteZahlenUnit } from '../modules/learn/ve
 import { getLearningProgressByModule, saveLearningUnitProgress } from '../storage/repository';
 import { AppPreferences, LearningUnitProgress } from '../storage/schema';
 import { playCelebrationSound } from '../utils/sound';
+import { useScrollToTop } from '../utils/useScrollToTop';
 import { AnimalCompanion } from './AnimalCompanion';
 import { FireworksOverlay } from './FireworksOverlay';
 
@@ -22,6 +23,8 @@ export function LearnVerliebteZahlenView({
   const [hidePartner, setHidePartner] = useState(false);
   const [revealedKeys, setRevealedKeys] = useState<Set<number>>(new Set());
   const [burstKey, setBurstKey] = useState(0);
+
+  useScrollToTop(activeUnit.unitKey);
 
   useEffect(() => {
     void getLearningProgressByModule('learn-verliebte-zahlen').then((items) => {

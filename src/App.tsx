@@ -26,6 +26,7 @@ import {
   LeitnerCard,
   TrainingSession,
 } from './storage/schema';
+import { useScrollToTop } from './utils/useScrollToTop';
 
 type TopTab = 'home' | 'analytics' | 'settings';
 
@@ -92,6 +93,14 @@ export function App() {
   const showOnboarding = prefsLoaded && (!preferences.onboardingCompleted || replayingOnboarding);
   const showUpdateBanner =
     appUpdate.needRefresh && !appUpdate.bannerDismissed && !isPracticeRoute && !showOnboarding;
+
+  const navigationKey = showOnboarding
+    ? 'onboarding'
+    : route.type === 'tab'
+      ? `tab:${route.tab}`
+      : `${route.type}:${route.moduleId}`;
+
+  useScrollToTop(navigationKey);
 
   if (!prefsLoaded) {
     return <div className="app-shell" />;

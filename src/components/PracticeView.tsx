@@ -23,6 +23,7 @@ import {
 import { AppPreferences, LeitnerCard, TrainingSession } from '../storage/schema';
 import { pickMessage } from '../utils/messages';
 import { playCelebrationSound, playCorrectSound, playGentleTryAgainSound } from '../utils/sound';
+import { useScrollToTop } from '../utils/useScrollToTop';
 import { AnimalCompanion, CompanionMood } from './AnimalCompanion';
 import { FireworksOverlay } from './FireworksOverlay';
 import { MathKeypad } from './MathKeypad';
@@ -56,6 +57,8 @@ export function PracticeView({
   const [configLoaded, setConfigLoaded] = useState(false);
   const [stage, setStage] = useState<Stage>('setup');
   const [cards, setCards] = useState<LeitnerCard[]>([]);
+
+  useScrollToTop(`${stage}:${configLoaded}`);
 
   // Active task state
   const [currentTask, setCurrentTask] = useState<PracticeTask | null>(null);
