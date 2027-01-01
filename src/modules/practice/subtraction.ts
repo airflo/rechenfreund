@@ -1,9 +1,13 @@
 import { AddSubConfig, AddSubRange, CarryMode, PracticeModuleDefinition, PracticeTask } from '../types';
 
-const VALID_RANGES: AddSubRange[] = [10, 100, 1000];
+const VALID_RANGES: AddSubRange[] = [10, 20, 100, 1000];
 const VALID_CARRY: CarryMode[] = ['mixed', 'without', 'with'];
 
 export function hasSubtractionBorrow(a: number, b: number): boolean {
+  // Within Zahlenraum bis 10 (including 10 - b), there is no Zehnerübergang across a lower ten
+  if (a <= 10) {
+    return false;
+  }
   let x = a;
   let y = b;
   let borrow = 0;
@@ -50,7 +54,23 @@ function buildSubtractionHint(
 
 function generateWithoutBorrow(range: AddSubRange, rng: () => number): [number, number] {
   if (range === 10) {
-    const a = randInt(2, 9, rng);
+    const a = randInt(2, 10, rng);
+    const b = randInt(1, a - 1, rng);
+    return [a, b];
+  }
+
+  if (range === 20) {
+    if (rng() < 0.75) {
+      const a = randInt(11, 19, rng);
+      const onesA = a % 10;
+      if (rng() < 0.65) {
+        const b = randInt(1, onesA, rng);
+        return [a, b];
+      }
+      const b = onesA >= 2 ? randInt(10, 10 + onesA - 1, rng) : 10;
+      return [a, b];
+    }
+    const a = randInt(2, 10, rng);
     const b = randInt(1, a - 1, rng);
     return [a, b];
   }
@@ -79,14 +99,23 @@ function generateWithoutBorrow(range: AddSubRange, rng: () => number): [number, 
 
 function generateWithBorrow(range: AddSubRange, rng: () => number): [number, number] {
   if (range === 10) {
-    // Classic 1st/2nd-grade Zehnerübergang downwards across 10 (e.g. 14 - 6 = 8)
+    // Borrow across 10 is impossible within Zahlenraum bis 10
+    return generateWithoutBorrow(10, rng);
+  }
+
+  if (range === 20) {
+    // Classic 1st/2nd-grade Zehnerübergang downwards within Zahlenraum bis 20 (e.g. 14 − 6 = 8, 20 − 4 = 16)
+    if (rng() < 0.15) {
+      const b = randInt(1, 9, rng);
+      return [20, b];
+    }
     const a = randInt(11, 18, rng);
     const minB = a - 9;
     const b = randInt(minB, 9, rng);
     return [a, b];
   }
 
-  for (let attempt = 0; attempt < 120; attempt++) {
+  for (let attempt = 0; attempt < 150; attempt++) {
     const a = randInt(range === 100 ? 20 : 120, range, rng);
     const b = randInt(range === 100 ? 5 : 25, a - 1, rng);
     if (hasSubtractionBorrow(a, b)) {
@@ -107,7 +136,7 @@ export const subtractionModule: PracticeModuleDefinition<AddSubConfig> = {
   kind: 'practice',
   title: 'Minusrechnen',
   shortTitle: 'Minus',
-  subtitle: 'Abziehen mit oder ohne Zehnerübergang',
+  subtitle: 'Subtrahieren im gewählten Zahlenraum',
   symbol: '−',
   accentColor: '#D47B55',
   accentSoft: '#FBECE5',
@@ -121,9 +150,12 @@ export const subtractionModule: PracticeModuleDefinition<AddSubConfig> = {
     const range = VALID_RANGES.includes(raw?.range as AddSubRange)
       ? (raw?.range as AddSubRange)
       : this.defaultConfig.range;
-    const carryMode = VALID_CARRY.includes(raw?.carryMode as CarryMode)
+    const rawCarry = VALID_CARRY.includes(raw?.carryMode as CarryMode)
       ? (raw?.carryMode as CarryMode)
-      : this.defaultConfig.carryMode;
+      : range === 10
+        ? 'without'
+        : 'mixed';
+    const carryMode: CarryMode = range === 10 ? 'without' : rawCarry;
     const mode = raw?.mode === 'free' || raw?.mode === 'round' ? raw.mode : this.defaultConfig.mode;
     const roundSize =
       raw?.roundSize === 8 || raw?.roundSize === 10 || raw?.roundSize === 12
@@ -132,34 +164,43 @@ export const subtractionModule: PracticeModuleDefinition<AddSubConfig> = {
     return { range, carryMode, mode, roundSize };
   },
   describeConfig(config) {
+    const base = `Zahlenraum bis ${config.range.toLocaleString('de-DE')}`;
+    if (config.range === 10) {
+      return base;
+    }
     const carryLabel =
       config.carryMode === 'without'
-        ? 'ohne Zehnerübergang'
+        ? 'ohne Übergang'
         : config.carryMode === 'with'
-          ? 'mit Zehnerübergang'
+          ? 'mit Übergang'
           : 'gemischt';
-    const rangeLabel =
-      config.range === 10 && config.carryMode === 'with'
-        ? 'über die 10 (bis 20)'
-        : `bis ${config.range.toLocaleString('de-DE')}`;
-    return `Zahlen ${rangeLabel} · ${carryLabel}`;
+    return `${base} · ${carryLabel}`;
   },
   buildHint(task) {
     return buildSubtractionHint(task);
   },
   matchesConfig(taskTags, config) {
-    if (!taskTags.includes(`range:${config.range}`)) return false;
+    const hasZrTag = taskTags.some((t) => t.startsWith('zr:'));
+    if (hasZrTag) {
+      if (!taskTags.includes(`zr:${config.range}`)) return false;
+    } else if (taskTags.includes('range:10') && taskTags.includes('carry:yes')) {
+      // Legacy range:10 with borrow used 11..18 − b (belongs to Zahlenraum bis 20)
+      if (config.range !== 20) return false;
+    } else if (!taskTags.includes(`range:${config.range}`)) {
+      return false;
+    }
     if (config.carryMode === 'without' && !taskTags.includes('carry:no')) return false;
     if (config.carryMode === 'with' && !taskTags.includes('carry:yes')) return false;
     return true;
   },
   generateTask(config, rng = Math.random) {
+    const effectiveCarryMode: CarryMode = config.range === 10 ? 'without' : config.carryMode;
     let a: number;
     let b: number;
 
-    if (config.carryMode === 'without') {
+    if (effectiveCarryMode === 'without') {
       [a, b] = generateWithoutBorrow(config.range, rng);
-    } else if (config.carryMode === 'with') {
+    } else if (effectiveCarryMode === 'with') {
       [a, b] = generateWithBorrow(config.range, rng);
     } else {
       const wantBorrow = rng() < 0.5;
@@ -170,17 +211,18 @@ export const subtractionModule: PracticeModuleDefinition<AddSubConfig> = {
 
     const borrow = hasSubtractionBorrow(a, b);
     const expectedAnswer = a - b;
-    const difficultyBaseMs = config.range === 10 ? 9000 : config.range === 100 ? 16000 : 27000;
+    const difficultyBaseMs =
+      config.range === 10 ? 8500 : config.range === 20 ? 10000 : config.range === 100 ? 16000 : 27000;
 
     return {
-      taskKey: `subtraction:${a}-${b}:r${config.range}`,
+      taskKey: `subtraction:${a}-${b}:zr${config.range}`,
       moduleId: 'subtraction',
       operandA: a,
       operandB: b,
       operator: '−',
       expectedAnswer,
       needsRemainderInput: false,
-      tags: [`range:${config.range}`, borrow ? 'carry:yes' : 'carry:no'],
+      tags: [`zr:${config.range}`, `range:${config.range}`, borrow ? 'carry:yes' : 'carry:no'],
       hintText: buildSubtractionHint({ operandA: a, operandB: b, expectedAnswer }),
       difficultyBaseMs,
     };

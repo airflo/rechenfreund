@@ -4,16 +4,16 @@ import { PracticeTask } from '../../modules/types';
 import { isRevealedOnlyCard, selectNextTask, updateLeitnerCard } from '../leitner';
 
 const sampleTask: PracticeTask = {
-  taskKey: 'addition:7+5:r10',
+  taskKey: 'addition:7+5:zr20',
   moduleId: 'addition',
   operandA: 7,
   operandB: 5,
   operator: '+',
   expectedAnswer: 12,
   needsRemainderInput: false,
-  tags: ['range:10', 'carry:yes'],
+  tags: ['zr:20', 'range:20', 'carry:yes'],
   hintText: 'Tipp',
-  difficultyBaseMs: 8000,
+  difficultyBaseMs: 9000,
 };
 
 describe('Leitner Zettelkasten engine', () => {
@@ -78,7 +78,7 @@ describe('Leitner Zettelkasten engine', () => {
         tries: 1,
         usedHint: false,
         revealedSolution: false,
-        responseMs: 18000, // slower than difficultyBaseMs (8000)
+        responseMs: 18000, // slower than difficultyBaseMs (9000)
         now: 5000,
       },
     );
@@ -131,7 +131,7 @@ describe('Leitner Zettelkasten engine', () => {
     expect(revealedCard.lastOutcome).toBe('revealed-solution');
     expect(isRevealedOnlyCard(revealedCard)).toBe(true);
 
-    const cfg = additionModule.normalizeConfig({ range: 10, carryMode: 'with' });
+    const cfg = additionModule.normalizeConfig({ range: 20, carryMode: 'with' });
     const replayed = selectNextTask(
       additionModule,
       cfg,
@@ -167,7 +167,7 @@ describe('Leitner Zettelkasten engine', () => {
       responseMs: 9000,
       now: 1000,
     });
-    const cfg = additionModule.normalizeConfig({ range: 10, carryMode: 'with' });
+    const cfg = additionModule.normalizeConfig({ range: 20, carryMode: 'with' });
 
     // Eligible when not in recentKeys and rng < 0.45
     const picked = selectNextTask(additionModule, cfg, [card], [], card.nextDueAt + 1000, () => 0.1);

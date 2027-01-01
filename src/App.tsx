@@ -184,7 +184,7 @@ export function App() {
             setRoute({
               type: 'practice',
               moduleId: 'multiplication',
-              configOverride: { range: 10, focusRow: row },
+              configOverride: { range: 100, rangeModel: 'zahlenraum', focusRow: row },
               autoStart: false,
             })
           }

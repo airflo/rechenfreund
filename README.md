@@ -6,8 +6,8 @@ Eine ruhige, stressfreie **Progressive Web App (PWA)** zum Mathe-Üben für Kind
 - **Kein Zeitdruck, keine Blockaden:** Niemals sichtbare Timer, Countdowns oder grell-rote Fehlermeldungen. Sanfte Ermutigung, kindgerechte Rechentipps und jederzeit die Möglichkeit, die Lösung anzuschauen.
 - **Tier-Begleiter & Belohnungen:** 5 wählbare SVG-Tierfreunde (Fiete, Mila, Bruno, Lotta, Emil), sanfte Web-Audio-Klänge (jederzeit stummschaltbar) und Pastell-Feuerwerk (respektiert „Weniger Bewegung“).
 - **Rechenarten & Einstellungen:**
-  - **Plus & Minus:** Zahlenräume bis 10, 100 und 1.000; Zehnerübergang (ohne / mit / gemischt).
-  - **Mal & Geteilt:** Faktoren bis 10, 20 und 100; bei größeren Bereichen wählbar, ob ein Faktor bis 10 bleibt oder beide groß sind; Division wahlweise glatt oder mit Rest.
+  - **Plus & Minus:** Zahlenräume bis 10, 20, 100 und 1.000 (alle Zahlen und Ergebnisse bleiben im gewählten Zahlenraum); ab bis 20 mit Zehnerübergang (ohne / mit / gemischt).
+  - **Mal & Geteilt:** Zahlenräume bis 100 (Kleines 1×1), 1.000 und 10.000; bei größeren Zahlenräumen wählbar, ob ein Faktor/Teiler bis 10 bleibt oder beide größer sind; Division wahlweise glatt oder mit Rest.
   - **Übungsablauf:** Kleine, druckfreie Runden (8 / 10 / 12 Aufgaben) oder freies Üben.
 - **Zettelkasten (5 Fächer):** Sicher gelöste Aufgaben kommen seltener, knifflige oder länger überlegte Aufgaben kehren dosiert zurück.
 - **Lernmodule mit Abhak-Tracking:** Kleines Einmaleins (1er–10er-Reihe mit Königsaufgaben & Zudecken-Modus) und Verliebte Zahlen (bis 10 mit Zehnerfeld & Zehner bis 100).
