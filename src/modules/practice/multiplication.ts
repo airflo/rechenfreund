@@ -6,11 +6,28 @@ import {
   PracticeTask,
 } from '../types';
 
-const VALID_RANGES: MulDivRange[] = [10, 20, 100];
+const VALID_RANGES: MulDivRange[] = [100, 1000, 10000];
 const VALID_SCOPES: FactorScope[] = ['one-up-to-10', 'both-large'];
 
 function randInt(min: number, max: number, rng: () => number): number {
   return Math.floor(rng() * (max - min + 1)) + min;
+}
+
+function normalizeMulDivRange(
+  raw: Record<string, unknown> | null | undefined,
+  factorScope: FactorScope,
+  fallback: MulDivRange,
+): MulDivRange {
+  const rawRange = raw?.range;
+  if (raw?.rangeModel === 'zahlenraum') {
+    return VALID_RANGES.includes(rawRange as MulDivRange) ? (rawRange as MulDivRange) : fallback;
+  }
+  // Backwards-compatible migration from legacy factor-based ranges (10 / 20 / 100)
+  if (rawRange === 10) return 100;
+  if (rawRange === 20) return 1000;
+  if (rawRange === 100) return factorScope === 'both-large' ? 10000 : 1000;
+  if (VALID_RANGES.includes(rawRange as MulDivRange)) return rawRange as MulDivRange;
+  return fallback;
 }
 
 function buildMultiplicationHint(
@@ -42,27 +59,26 @@ export const multiplicationModule: PracticeModuleDefinition<MultiplicationConfig
   kind: 'practice',
   title: 'Malrechnen',
   shortTitle: 'Mal',
-  subtitle: 'Kleines & großes Einmaleins',
+  subtitle: 'Multiplizieren im gewählten Zahlenraum',
   symbol: '×',
   accentColor: '#4E89BE',
   accentSoft: '#E7F1FA',
   defaultConfig: {
-    range: 10,
+    range: 100,
+    rangeModel: 'zahlenraum',
     factorScope: 'one-up-to-10',
     focusRow: null,
     mode: 'round',
     roundSize: 8,
   },
   normalizeConfig(raw) {
-    const range = VALID_RANGES.includes(raw?.range as MulDivRange)
-      ? (raw?.range as MulDivRange)
-      : this.defaultConfig.range;
     const factorScope = VALID_SCOPES.includes(raw?.factorScope as FactorScope)
       ? (raw?.factorScope as FactorScope)
       : this.defaultConfig.factorScope;
+    const range = normalizeMulDivRange(raw, factorScope, this.defaultConfig.range);
     const rawRow = raw?.focusRow;
     const focusRow =
-      range === 10 && typeof rawRow === 'number' && Number.isInteger(rawRow) && rawRow >= 1 && rawRow <= 10
+      range === 100 && typeof rawRow === 'number' && Number.isInteger(rawRow) && rawRow >= 1 && rawRow <= 10
         ? rawRow
         : null;
     const mode = raw?.mode === 'free' || raw?.mode === 'round' ? raw.mode : this.defaultConfig.mode;
@@ -70,27 +86,35 @@ export const multiplicationModule: PracticeModuleDefinition<MultiplicationConfig
       raw?.roundSize === 8 || raw?.roundSize === 10 || raw?.roundSize === 12
         ? raw.roundSize
         : this.defaultConfig.roundSize;
-    return { range, factorScope, focusRow, mode, roundSize };
+    return { range, rangeModel: 'zahlenraum', factorScope, focusRow, mode, roundSize };
   },
   describeConfig(config) {
-    if (config.range === 10) {
-      return config.focusRow ? `${config.focusRow}er-Reihe (bis 10)` : 'Faktoren bis 10 (Kleines 1×1)';
+    const base = `Zahlenraum bis ${config.range.toLocaleString('de-DE')}`;
+    if (config.range === 100) {
+      return config.focusRow ? `${base} · ${config.focusRow}er-Reihe` : `${base} (Kleines 1×1)`;
     }
     const scopeLabel =
-      config.factorScope === 'one-up-to-10'
-        ? `1 Faktor bis 10, 1 bis ${config.range}`
-        : `beide Faktoren bis ${config.range}`;
-    return scopeLabel;
+      config.factorScope === 'one-up-to-10' ? 'ein Faktor bis 10' : 'beide Faktoren größer';
+    return `${base} · ${scopeLabel}`;
   },
   buildHint(task) {
     return buildMultiplicationHint(task);
   },
   matchesConfig(taskTags, config) {
-    if (!taskTags.includes(`range:${config.range}`)) return false;
-    if (config.range === 10 && config.focusRow) {
+    const hasZrTag = taskTags.some((t) => t.startsWith('zr:'));
+    if (hasZrTag) {
+      if (!taskTags.includes(`zr:${config.range}`)) return false;
+    } else if (config.range === 100) {
+      // Legacy Kleines 1×1 cards used range:10 and always stayed <= 100
+      if (!taskTags.includes('range:10')) return false;
+    } else {
+      return false;
+    }
+
+    if (config.range === 100 && config.focusRow) {
       return taskTags.includes(`row:${config.focusRow}`);
     }
-    if (config.range > 10) {
+    if (config.range > 100) {
       return taskTags.includes(`scope:${config.factorScope}`);
     }
     return true;
@@ -99,7 +123,7 @@ export const multiplicationModule: PracticeModuleDefinition<MultiplicationConfig
     let a: number;
     let b: number;
 
-    if (config.range === 10) {
+    if (config.range === 100) {
       if (config.focusRow) {
         const other = randInt(1, 10, rng);
         if (rng() < 0.5) {
@@ -115,7 +139,10 @@ export const multiplicationModule: PracticeModuleDefinition<MultiplicationConfig
       }
     } else if (config.factorScope === 'one-up-to-10') {
       const small = randInt(2, 10, rng);
-      const large = randInt(11, config.range, rng);
+      const maxLarge = Math.floor(config.range / small);
+      const minLarge =
+        config.range === 1000 ? 11 : Math.min(maxLarge, Math.max(11, Math.floor(1000 / small) + 1));
+      const large = randInt(minLarge, maxLarge, rng);
       if (rng() < 0.5) {
         a = small;
         b = large;
@@ -123,15 +150,35 @@ export const multiplicationModule: PracticeModuleDefinition<MultiplicationConfig
         a = large;
         b = small;
       }
+    } else if (config.range === 1000) {
+      const first = randInt(11, 45, rng);
+      const maxSecond = Math.floor(1000 / first);
+      const second = randInt(11, Math.max(11, maxSecond), rng);
+      if (rng() < 0.5) {
+        a = first;
+        b = second;
+      } else {
+        a = second;
+        b = first;
+      }
     } else {
-      // Both factors up to range (at least 2 so it stays engaging)
-      a = randInt(2, config.range, rng);
-      b = randInt(2, config.range, rng);
+      // Zahlenraum bis 10.000, beide Faktoren größer als 10
+      const first = randInt(11, 100, rng);
+      const maxSecond = Math.min(100, Math.floor(10000 / first));
+      const minSecond = Math.min(maxSecond, Math.max(11, Math.floor(1000 / first) + 1));
+      const second = randInt(minSecond, maxSecond, rng);
+      if (rng() < 0.5) {
+        a = first;
+        b = second;
+      } else {
+        a = second;
+        b = first;
+      }
     }
 
     const expectedAnswer = a * b;
-    const tags = [`range:${config.range}`];
-    if (config.range > 10) {
+    const tags = [`zr:${config.range}`];
+    if (config.range > 100) {
       tags.push(`scope:${config.factorScope}`);
     } else {
       tags.push(`row:${a}`);
@@ -139,14 +186,14 @@ export const multiplicationModule: PracticeModuleDefinition<MultiplicationConfig
     }
 
     const difficultyBaseMs =
-      config.range === 10
+      config.range === 100
         ? 9000
         : config.factorScope === 'one-up-to-10'
           ? 18000
           : 28000;
 
     return {
-      taskKey: `multiplication:${a}x${b}:r${config.range}:${config.range > 10 ? config.factorScope : 'std'}`,
+      taskKey: `multiplication:${a}x${b}:zr${config.range}:${config.range > 100 ? config.factorScope : 'std'}`,
       moduleId: 'multiplication',
       operandA: a,
       operandB: b,

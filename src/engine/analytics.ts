@@ -124,26 +124,46 @@ function describePatternFromAttempt(attempt: AttemptRecord): {
 }[] {
   const results: { id: string; label: string; suggestedConfig: Record<string, unknown> }[] = [];
   const tags = attempt.tags;
-  const rangeTag = tags.find((t) => t.startsWith('range:'));
-  const rangeNum = rangeTag ? Number(rangeTag.split(':')[1]) : null;
+  const zrTag = tags.find((t) => t.startsWith('zr:'));
+  const legacyRangeTag = tags.find((t) => t.startsWith('range:'));
+  const zrNum = zrTag ? Number(zrTag.split(':')[1]) : null;
+  const legacyNum = legacyRangeTag ? Number(legacyRangeTag.split(':')[1]) : null;
   const modTitle = getModuleTitle(attempt.moduleId);
 
   if (attempt.moduleId === 'addition' || attempt.moduleId === 'subtraction') {
     const carryYes = tags.includes('carry:yes');
     const carryNo = tags.includes('carry:no');
-    if (rangeNum && (carryYes || carryNo)) {
+    const effectiveRange =
+      zrNum ?? (legacyNum === 10 && carryYes ? 20 : legacyNum);
+    if (effectiveRange && (carryYes || carryNo)) {
       const carryLabel = carryYes ? 'mit Zehnerübergang' : 'ohne Zehnerübergang';
+      const label =
+        effectiveRange === 10
+          ? `${modTitle} · Zahlenraum bis 10`
+          : `${modTitle} · Zahlenraum bis ${effectiveRange.toLocaleString('de-DE')} (${carryLabel})`;
       results.push({
-        id: `${attempt.moduleId}:r${rangeNum}:${carryYes ? 'with' : 'without'}`,
-        label: `${modTitle} bis ${rangeNum.toLocaleString('de-DE')} (${carryLabel})`,
+        id: `${attempt.moduleId}:r${effectiveRange}:${carryYes ? 'with' : 'without'}`,
+        label,
         suggestedConfig: {
-          range: rangeNum,
-          carryMode: carryYes ? 'with' : 'without',
+          range: effectiveRange,
+          carryMode: effectiveRange === 10 ? 'without' : carryYes ? 'with' : 'without',
         },
       });
     }
   } else if (attempt.moduleId === 'multiplication') {
-    if (rangeNum === 10) {
+    const scope = tags.includes('scope:both-large') ? 'both-large' : 'one-up-to-10';
+    const effectiveRange =
+      zrNum ??
+      (legacyNum === 10
+        ? 100
+        : legacyNum === 20
+          ? 1000
+          : legacyNum === 100
+            ? scope === 'both-large'
+              ? 10000
+              : 1000
+            : legacyNum);
+    if (effectiveRange === 100) {
       const rowTags = tags.filter((t) => t.startsWith('row:'));
       for (const rt of rowTags) {
         const row = Number(rt.split(':')[1]);
@@ -151,30 +171,46 @@ function describePatternFromAttempt(attempt: AttemptRecord): {
           results.push({
             id: `multiplication:row:${row}`,
             label: `Einmaleins: ${row}er-Reihe`,
-            suggestedConfig: { range: 10, focusRow: row },
+            suggestedConfig: { range: 100, rangeModel: 'zahlenraum', focusRow: row },
           });
         }
       }
-    } else if (rangeNum) {
-      const scope = tags.includes('scope:both-large') ? 'both-large' : 'one-up-to-10';
+    } else if (effectiveRange) {
       const scopeText =
-        scope === 'one-up-to-10' ? `1 Faktor bis 10, 1 bis ${rangeNum}` : `beide bis ${rangeNum}`;
+        scope === 'one-up-to-10' ? 'ein Faktor bis 10' : 'beide Faktoren größer';
       results.push({
-        id: `multiplication:r${rangeNum}:${scope}`,
-        label: `Malrechnen (${scopeText})`,
-        suggestedConfig: { range: rangeNum, factorScope: scope, focusRow: null },
+        id: `multiplication:r${effectiveRange}:${scope}`,
+        label: `Malrechnen · Zahlenraum bis ${effectiveRange.toLocaleString('de-DE')} (${scopeText})`,
+        suggestedConfig: {
+          range: effectiveRange,
+          rangeModel: 'zahlenraum',
+          factorScope: scope,
+          focusRow: null,
+        },
       });
     }
   } else if (attempt.moduleId === 'division') {
     const remEnabled = tags.includes('remainder:enabled');
-    if (rangeNum) {
-      const scope = tags.includes('scope:both-large') ? 'both-large' : 'one-up-to-10';
+    const scope = tags.includes('scope:both-large') ? 'both-large' : 'one-up-to-10';
+    const effectiveRange =
+      zrNum ??
+      (legacyNum === 10
+        ? 100
+        : legacyNum === 20
+          ? 1000
+          : legacyNum === 100
+            ? scope === 'both-large'
+              ? 10000
+              : 1000
+            : legacyNum);
+    if (effectiveRange) {
       const remLabel = remEnabled ? 'mit Rest' : 'ohne Rest';
       results.push({
-        id: `division:r${rangeNum}:${scope}:${remEnabled ? 'rem' : 'exact'}`,
-        label: `Geteilt bis ${rangeNum} (${remLabel})`,
+        id: `division:r${effectiveRange}:${scope}:${remEnabled ? 'rem' : 'exact'}`,
+        label: `Geteiltrechnen · Zahlenraum bis ${effectiveRange.toLocaleString('de-DE')} (${remLabel})`,
         suggestedConfig: {
-          range: rangeNum,
+          range: effectiveRange,
+          rangeModel: 'zahlenraum',
           factorScope: scope,
           remainderMode: remEnabled ? 'with-remainder' : 'exact',
         },

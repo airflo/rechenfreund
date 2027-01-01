@@ -915,9 +915,9 @@ export function PracticeView({
             {isAddSub && (
               <>
                 <div className="option-group">
-                  <span className="option-group__label">Zahlenbereich</span>
+                  <span className="option-group__label">Zahlenraum</span>
                   <div className="chip-row">
-                    {([10, 100, 1000] as AddSubRange[]).map((r) => (
+                    {([10, 20, 100, 1000] as AddSubRange[]).map((r) => (
                       <button
                         key={r}
                         type="button"
@@ -928,59 +928,78 @@ export function PracticeView({
                       </button>
                     ))}
                   </div>
+                  <p className="option-group__hint">
+                    {(config as AddSubConfig).range === 10
+                      ? 'Alle Zahlen und Ergebnisse bleiben bis 10 (ohne Zehnerübergang).'
+                      : `Alle Zahlen und Ergebnisse bleiben bis ${(config as AddSubConfig).range.toLocaleString('de-DE')}.`}
+                  </p>
                 </div>
 
-                <div className="option-group">
-                  <span className="option-group__label">Zehnerübergang</span>
-                  <div className="chip-row">
-                    {(
-                      [
-                        ['without', 'Ohne Übergang'],
-                        ['with', 'Mit Übergang'],
-                        ['mixed', 'Gemischt'],
-                      ] as [CarryMode, string][]
-                    ).map(([val, label]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        className={`chip ${(config as AddSubConfig).carryMode === val ? 'chip--active' : ''}`}
-                        onClick={() => updateConfig({ carryMode: val })}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                {(config as AddSubConfig).range > 10 && (
+                  <div className="option-group">
+                    <span className="option-group__label">Zehnerübergang</span>
+                    <div className="chip-row">
+                      {(
+                        [
+                          ['without', 'Ohne Übergang'],
+                          ['with', 'Mit Übergang'],
+                          ['mixed', 'Gemischt'],
+                        ] as [CarryMode, string][]
+                      ).map(([val, label]) => (
+                        <button
+                          key={val}
+                          type="button"
+                          className={`chip ${(config as AddSubConfig).carryMode === val ? 'chip--active' : ''}`}
+                          onClick={() => updateConfig({ carryMode: val })}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </>
             )}
 
             {(isMul || isDiv) && (
               <>
                 <div className="option-group">
-                  <span className="option-group__label">Faktoren-Bereich</span>
+                  <span className="option-group__label">Zahlenraum</span>
                   <div className="chip-row">
-                    {([10, 20, 100] as MulDivRange[]).map((r) => (
+                    {([100, 1000, 10000] as MulDivRange[]).map((r) => (
                       <button
                         key={r}
                         type="button"
                         className={`chip ${config.range === r ? 'chip--active' : ''}`}
-                        onClick={() => updateConfig({ range: r, focusRow: null })}
+                        onClick={() =>
+                          updateConfig({ range: r, rangeModel: 'zahlenraum', focusRow: null })
+                        }
                       >
-                        bis {r}
+                        bis {r.toLocaleString('de-DE')}
                       </button>
                     ))}
                   </div>
+                  <p className="option-group__hint">
+                    {isMul && config.range === 100
+                      ? 'Kleines Einmaleins – alle Zahlen und Ergebnisse bleiben bis 100.'
+                      : `Alle Zahlen und Ergebnisse bleiben bis ${config.range.toLocaleString('de-DE')}.`}
+                  </p>
                 </div>
 
-                {config.range > 10 && (
+                {config.range > 100 && (
                   <div className="option-group">
-                    <span className="option-group__label">Größe der beiden Faktoren</span>
+                    <span className="option-group__label">{isMul ? 'Faktoren' : 'Teiler'}</span>
                     <div className="chip-row">
                       {(
-                        [
-                          ['one-up-to-10', `Einer bis 10, einer bis ${config.range}`],
-                          ['both-large', `Beide bis ${config.range}`],
-                        ] as [FactorScope, string][]
+                        (isMul
+                          ? [
+                              ['one-up-to-10', 'Ein Faktor bis 10'],
+                              ['both-large', 'Beide Faktoren größer'],
+                            ]
+                          : [
+                              ['one-up-to-10', 'Teiler bis 10'],
+                              ['both-large', 'Größere Teiler'],
+                            ]) as [FactorScope, string][]
                       ).map(([val, label]) => (
                         <button
                           key={val}
@@ -995,7 +1014,7 @@ export function PracticeView({
                   </div>
                 )}
 
-                {isMul && config.range === 10 && (
+                {isMul && config.range === 100 && (
                   <div className="option-group">
                     <span className="option-group__label">Reihe wählen (optional)</span>
                     <div className="chip-row">

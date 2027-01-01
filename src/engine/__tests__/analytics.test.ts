@@ -41,9 +41,105 @@ describe('computePatternInsights', () => {
 
     const res = computePatternInsights(attempts, 3);
     expect(res.strengths.map((s) => s.id)).toContain('subtraction:r10:without');
+    expect(res.strengths[0].label).toBe('Minusrechnen · Zahlenraum bis 10');
     expect(res.practiceNext.map((p) => p.id)).toContain('subtraction:r100:with');
+    expect(res.practiceNext[0].label).toBe(
+      'Minusrechnen · Zahlenraum bis 100 (mit Zehnerübergang)',
+    );
     expect(res.practiceNext[0].suggestedConfig).toEqual({ range: 100, carryMode: 'with' });
     expect(res.practiceNext[0].revealedCount).toBe(1);
+  });
+
+  it('maps new zr:* tags and legacy overflow/multiplication tags to Zahlenraum insights', () => {
+    const attempts: AttemptRecord[] = [
+      // Legacy addition range:10 with carry:yes really belonged to Zahlenraum bis 20
+      makeAttempt({
+        id: 'add-1',
+        moduleId: 'addition',
+        tags: ['range:10', 'carry:yes'],
+        firstTryCorrect: false,
+        tries: 2,
+      }),
+      makeAttempt({
+        id: 'add-2',
+        moduleId: 'addition',
+        tags: ['zr:20', 'range:20', 'carry:yes'],
+        firstTryCorrect: false,
+        tries: 2,
+      }),
+      makeAttempt({
+        id: 'add-3',
+        moduleId: 'addition',
+        tags: ['zr:20', 'range:20', 'carry:yes'],
+        firstTryCorrect: true,
+      }),
+      // Legacy multiplication range:10 + new zr:100 share Einmaleins row insights
+      makeAttempt({
+        id: 'mul-1',
+        moduleId: 'multiplication',
+        tags: ['range:10', 'row:7'],
+        firstTryCorrect: true,
+      }),
+      makeAttempt({
+        id: 'mul-2',
+        moduleId: 'multiplication',
+        tags: ['zr:100', 'row:7'],
+        firstTryCorrect: true,
+      }),
+      makeAttempt({
+        id: 'mul-3',
+        moduleId: 'multiplication',
+        tags: ['zr:100', 'row:7'],
+        firstTryCorrect: true,
+      }),
+      // Division zr:1000
+      makeAttempt({
+        id: 'div-1',
+        moduleId: 'division',
+        tags: ['zr:1000', 'scope:one-up-to-10', 'remainder:enabled'],
+        firstTryCorrect: false,
+        tries: 2,
+      }),
+      makeAttempt({
+        id: 'div-2',
+        moduleId: 'division',
+        tags: ['zr:1000', 'scope:one-up-to-10', 'remainder:enabled'],
+        firstTryCorrect: false,
+        tries: 2,
+      }),
+      makeAttempt({
+        id: 'div-3',
+        moduleId: 'division',
+        tags: ['zr:1000', 'scope:one-up-to-10', 'remainder:enabled'],
+        firstTryCorrect: false,
+        tries: 2,
+      }),
+    ];
+
+    const res = computePatternInsights(attempts, 3);
+    const add20 = res.practiceNext.find((p) => p.id === 'addition:r20:with');
+    expect(add20).toBeDefined();
+    expect(add20?.label).toBe('Plusrechnen · Zahlenraum bis 20 (mit Zehnerübergang)');
+    expect(add20?.suggestedConfig).toEqual({ range: 20, carryMode: 'with' });
+
+    const row7 = res.strengths.find((s) => s.id === 'multiplication:row:7');
+    expect(row7).toBeDefined();
+    expect(row7?.label).toBe('Einmaleins: 7er-Reihe');
+    expect(row7?.suggestedConfig).toEqual({
+      range: 100,
+      rangeModel: 'zahlenraum',
+      focusRow: 7,
+    });
+
+    const div1000 = res.practiceNext.find((p) => p.id === 'division:r1000:one-up-to-10:rem');
+    expect(div1000).toBeDefined();
+    expect(div1000?.label).toBe('Geteiltrechnen · Zahlenraum bis 1.000 (mit Rest)');
+    expect(div1000?.suggestedConfig).toEqual({
+      range: 1000,
+      rangeModel: 'zahlenraum',
+      factorScope: 'one-up-to-10',
+      remainderMode: 'with-remainder',
+    });
   });
 });
 

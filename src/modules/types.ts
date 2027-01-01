@@ -1,7 +1,7 @@
 export type PracticeMode = 'round' | 'free';
 export type CarryMode = 'mixed' | 'without' | 'with';
-export type AddSubRange = 10 | 100 | 1000;
-export type MulDivRange = 10 | 20 | 100;
+export type AddSubRange = 10 | 20 | 100 | 1000;
+export type MulDivRange = 100 | 1000 | 10000;
 export type FactorScope = 'one-up-to-10' | 'both-large';
 export type RemainderMode = 'exact' | 'with-remainder';
 
@@ -17,13 +17,15 @@ export interface AddSubConfig extends BasePracticeConfig {
 
 export interface MultiplicationConfig extends BasePracticeConfig {
   range: MulDivRange;
+  rangeModel?: 'zahlenraum';
   factorScope: FactorScope;
-  /** Optional focus on a single multiplication table row (1..10) when range === 10 */
+  /** Optional focus on a single multiplication table row (1..10) when range === 100 (Kleines 1×1) */
   focusRow: number | null;
 }
 
 export interface DivisionConfig extends BasePracticeConfig {
   range: MulDivRange;
+  rangeModel?: 'zahlenraum';
   factorScope: FactorScope;
   remainderMode: RemainderMode;
 }

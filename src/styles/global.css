@@ -351,6 +351,12 @@ button:focus-visible,
   color: var(--text-secondary);
 }
 
+.option-group__hint {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
 .chip-row {
   display: flex;
   flex-wrap: wrap;
