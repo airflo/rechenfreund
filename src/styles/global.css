@@ -777,7 +777,16 @@ button:focus-visible,
   gap: 8px;
 }
 
-/* Native accessible modal dialog with light-dismiss */
+/* Native accessible modal dialog with light-dismiss and scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 dialog.confirm-dialog {
   max-inline-size: min(400px, calc(100vw - 32px));
   inline-size: 100%;
@@ -799,6 +808,103 @@ dialog.confirm-dialog::backdrop {
   justify-content: flex-end;
   gap: 10px;
   margin-top: 18px;
+}
+
+.pause-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pause-dialog__desc {
+  margin-top: 12px;
+  color: var(--text-primary);
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.pause-dialog__note {
+  margin-top: 6px;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
+.pause-dialog__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.pause-dialog__actions > button {
+  inline-size: 100%;
+}
+
+/* Resume card for paused or reload-recovered rounds */
+.resume-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  background: linear-gradient(180deg, #f3faf6 0%, var(--bg-card) 100%);
+  border: 2px solid #a9d5be;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.resume-card__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.resume-card__info {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resume-card__badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  background-color: var(--accent-green-soft);
+  color: var(--accent-green-dark);
+  font-size: 0.74rem;
+  font-weight: 800;
+  margin-bottom: 2px;
+}
+
+.resume-card__title {
+  font-size: 1.06rem;
+  font-weight: 900;
+  color: var(--text-primary);
+}
+
+.resume-card__meta {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.resume-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.resume-card__actions .btn-primary {
+  flex: 1 1 180px;
+}
+
+.resume-card__actions .btn-secondary,
+.resume-card__actions .btn-soft-danger {
+  flex: 0 1 auto;
 }
 
 /* Companion animations: strictly opt-in under prefers-reduced-motion: no-preference */
