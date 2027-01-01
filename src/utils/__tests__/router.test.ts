@@ -25,6 +25,7 @@ describe('hash router serialization and parsing', () => {
       { type: 'learn', moduleId: 'learn-einmaleins', row: 1 },
       { type: 'learn', moduleId: 'learn-einmaleins', row: 7 },
       { type: 'learn', moduleId: 'learn-verliebte-zahlen' },
+      { type: 'info', page: 'zettelkasten' },
       { type: 'onboarding' },
     ];
 
@@ -40,6 +41,14 @@ describe('hash router serialization and parsing', () => {
     expect(parseHashToRoute('#')).toEqual(HOME_ROUTE);
     expect(parseHashToRoute('#/')).toEqual(HOME_ROUTE);
     expect(parseHashToRoute('#/analytics')).toEqual({ type: 'tab', tab: 'analytics' });
+    expect(parseHashToRoute('#/analytics/zettelkasten')).toEqual({
+      type: 'info',
+      page: 'zettelkasten',
+    });
+    expect(parseHashToRoute('#/zettelkasten')).toEqual({
+      type: 'info',
+      page: 'zettelkasten',
+    });
     expect(parseHashToRoute('#/settings')).toEqual({ type: 'tab', tab: 'settings' });
     expect(parseHashToRoute('#/practice/addition/play')).toEqual({
       type: 'practice',
@@ -64,6 +73,10 @@ describe('hash router serialization and parsing', () => {
   it('computes deep-link ancestor chains so Back stays inside the app', () => {
     expect(getDeepLinkAncestors(HOME_ROUTE)).toEqual([]);
     expect(getDeepLinkAncestors({ type: 'tab', tab: 'analytics' })).toEqual([HOME_ROUTE]);
+    expect(getDeepLinkAncestors({ type: 'info', page: 'zettelkasten' })).toEqual([
+      HOME_ROUTE,
+      { type: 'tab', tab: 'analytics' },
+    ]);
     expect(
       getDeepLinkAncestors({ type: 'practice', moduleId: 'addition', stage: 'setup' }),
     ).toEqual([HOME_ROUTE]);
@@ -102,6 +115,9 @@ describe('hash router serialization and parsing', () => {
     expect(getRouteDocumentTitle(HOME_ROUTE)).toBe('Rechenfreund – Stressfrei Mathe üben');
     expect(getRouteDocumentTitle({ type: 'tab', tab: 'analytics' })).toBe(
       'Lernblick · Rechenfreund',
+    );
+    expect(getRouteDocumentTitle({ type: 'info', page: 'zettelkasten' })).toBe(
+      'Zettelkasten erklärt · Rechenfreund',
     );
     expect(
       getRouteDocumentTitle({ type: 'practice', moduleId: 'addition', stage: 'playing' }),

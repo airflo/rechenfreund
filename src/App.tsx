@@ -8,6 +8,7 @@ import { OnboardingView } from './components/OnboardingView';
 import { PracticeView } from './components/PracticeView';
 import { SettingsView } from './components/SettingsView';
 import { UpdateBanner } from './components/UpdateBanner';
+import { ZettelkastenInfoView } from './components/ZettelkastenInfoView';
 import { PRACTICE_MODULES } from './modules/registry';
 import { useAppUpdate } from './pwa/useAppUpdate';
 import {
@@ -508,7 +509,9 @@ export function App() {
           ? route.moduleId === 'learn-einmaleins'
             ? `learn:einmaleins:${route.row ?? 'all'}`
             : `learn:${route.moduleId}`
-          : 'onboarding';
+          : route.type === 'info'
+            ? `info:${route.page}`
+            : 'onboarding';
 
   useScrollToTop(navigationKey);
 
@@ -640,6 +643,13 @@ export function App() {
         />
       )}
 
+      {route.type === 'info' && route.page === 'zettelkasten' && (
+        <ZettelkastenInfoView
+          companion={preferences.companion}
+          onBack={() => goBackOrNavigate({ type: 'tab', tab: 'analytics' })}
+        />
+      )}
+
       {route.type === 'tab' && (
         <>
           <header className="top-bar">
@@ -698,6 +708,7 @@ export function App() {
               onPracticePattern={(moduleId, configOverride) =>
                 navigateTo({ type: 'practice', moduleId, stage: 'setup', configOverride })
               }
+              onOpenZettelkastenInfo={() => navigateTo({ type: 'info', page: 'zettelkasten' })}
               onDataChanged={handleDataChanged}
             />
           )}

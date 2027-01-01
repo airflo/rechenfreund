@@ -14,6 +14,7 @@ export type AppRoute =
     }
   | { type: 'learn'; moduleId: 'learn-einmaleins'; row?: number | null }
   | { type: 'learn'; moduleId: 'learn-verliebte-zahlen' }
+  | { type: 'info'; page: 'zettelkasten' }
   | { type: 'onboarding' };
 
 export const HOME_ROUTE: AppRoute = { type: 'tab', tab: 'home' };
@@ -60,6 +61,8 @@ export function routeToHash(route: AppRoute): string {
         return '#/lernen/einmaleins';
       }
       return '#/lernen/verliebte-zahlen';
+    case 'info':
+      return '#/lernblick/zettelkasten';
     case 'onboarding':
       return '#/willkommen';
   }
@@ -86,7 +89,13 @@ export function parseHashToRoute(rawHash: string): AppRoute {
     return HOME_ROUTE;
   }
   if (first === 'lernblick' || first === 'analytics') {
+    if (second === 'zettelkasten' || second === 'info') {
+      return { type: 'info', page: 'zettelkasten' };
+    }
     return { type: 'tab', tab: 'analytics' };
+  }
+  if (first === 'zettelkasten') {
+    return { type: 'info', page: 'zettelkasten' };
   }
   if (first === 'einstellungen' || first === 'settings') {
     return { type: 'tab', tab: 'settings' };
@@ -152,6 +161,8 @@ export function getDeepLinkAncestors(route: AppRoute): AppRoute[] {
         return [HOME_ROUTE, { type: 'learn', moduleId: 'learn-einmaleins', row: null }];
       }
       return [HOME_ROUTE];
+    case 'info':
+      return [HOME_ROUTE, { type: 'tab', tab: 'analytics' }];
     case 'onboarding':
       return [HOME_ROUTE];
   }
@@ -176,6 +187,8 @@ export function getRouteDocumentTitle(route: AppRoute): string {
           : 'Einmaleins lernen · Rechenfreund';
       }
       return 'Verliebte Zahlen · Rechenfreund';
+    case 'info':
+      return 'Zettelkasten erklärt · Rechenfreund';
     case 'onboarding':
       return 'Willkommen · Rechenfreund';
   }

@@ -844,6 +844,112 @@ button:focus-visible,
   font-weight: 700;
 }
 
+.section-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.info-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 36px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border-strong);
+  background-color: var(--bg-soft);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 800;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.info-pill-btn:hover {
+  background-color: var(--accent-blue-soft);
+  border-color: var(--accent-blue);
+}
+
+.info-outcome-item {
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.info-outcome-item--solved {
+  background-color: var(--accent-green-soft);
+  color: var(--accent-green-dark);
+}
+
+.info-outcome-item--revealed {
+  background-color: var(--accent-amber-soft);
+  color: #7c5110;
+}
+
+.info-outcome-item__title {
+  font-size: 0.96rem;
+  font-weight: 900;
+}
+
+.info-outcome-item__text {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+
+.info-box-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.info-box-row {
+  border-radius: var(--radius-md);
+  background-color: var(--bg-soft);
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.info-box-row--amber {
+  background-color: var(--accent-amber-soft);
+}
+
+.info-box-row--green {
+  background-color: var(--accent-green-soft);
+}
+
+.info-box-row__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.info-box-row__badge {
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: var(--text-primary);
+}
+
+.info-box-row__interval {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+}
+
+.info-box-row__desc {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
 /* Update Banner (calm, non-intrusive inline banner) */
 .update-banner {
   margin: 8px 16px 0;
