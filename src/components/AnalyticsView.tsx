@@ -17,6 +17,7 @@ interface AnalyticsViewProps {
   attempts: AttemptRecord[];
   learningProgress: LearningUnitProgress[];
   onPracticePattern: (moduleId: string, configOverride: Record<string, unknown>) => void;
+  onOpenZettelkastenInfo: () => void;
   onDataChanged: () => void;
 }
 
@@ -29,14 +30,14 @@ function formatSessionBreakdown(
 ): string {
   const parts: string[] = [];
   if (solvedTotal > 0) {
-    const base = `${formatCount(solvedTotal, 'Aufgabe', 'Aufgaben')} gelöst`;
+    const base = `${formatCount(solvedTotal, 'Aufgabe', 'Aufgaben')} selbst gelöst`;
     parts.push(solvedWithHint > 0 ? `${base} (${solvedWithHint} mit Tipp)` : base);
   }
   if (revealedSolution > 0) {
     parts.push(`${formatCount(revealedSolution, 'Lösung', 'Lösungen')} angesehen`);
   }
   if (parts.length === 0) {
-    return `${formatCount(0, 'Aufgabe', 'Aufgaben')} gelöst`;
+    return `${formatCount(0, 'Aufgabe', 'Aufgaben')} selbst gelöst`;
   }
   return parts.join(' · ');
 }
@@ -47,6 +48,7 @@ export function AnalyticsView({
   attempts,
   learningProgress,
   onPracticePattern,
+  onOpenZettelkastenInfo,
   onDataChanged,
 }: AnalyticsViewProps) {
   const [sessionToDelete, setSessionToDelete] = useState<TrainingSession | null>(null);
@@ -86,7 +88,16 @@ export function AnalyticsView({
   return (
     <main className="main-content">
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <h1 style={{ fontSize: '1.35rem', fontWeight: 900 }}>Lernblick</h1>
+        <div className="section-heading-row">
+          <h1 style={{ fontSize: '1.35rem', fontWeight: 900 }}>Lernblick</h1>
+          <button
+            type="button"
+            className="info-pill-btn"
+            onClick={onOpenZettelkastenInfo}
+          >
+            <span aria-hidden="true">ℹ️</span> Zettelkasten-Info
+          </button>
+        </div>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.94rem' }}>
           Hier siehst du ganz entspannt, welche Aufgaben schon sicher klappen und wo dein Zettelkasten
           noch beim Festigen hilft.
@@ -94,7 +105,7 @@ export function AnalyticsView({
         <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
           <div className="box-bar" style={{ flex: 1 }}>
             <span className="box-bar__count">{totalSolved}</span>
-            <span>{pluralize(totalSolved, 'Aufgabe gelöst', 'Aufgaben gelöst')}</span>
+            <span>{pluralize(totalSolved, 'Aufgabe selbst gelöst', 'Aufgaben selbst gelöst')}</span>
             {outcomeSummary.solvedWithHint > 0 && (
               <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                 inkl. {outcomeSummary.solvedWithHint} mit Tipp
@@ -230,19 +241,34 @@ export function AnalyticsView({
       {/* Zettelkasten distribution */}
       {boxSummaries.length > 0 && (
         <section aria-labelledby="heading-boxes">
-          <h2 id="heading-boxes" className="section-heading">
-            Dein Zettelkasten (Fächer 1 bis 5)
-          </h2>
+          <div className="section-heading-row">
+            <h2 id="heading-boxes" className="section-heading">
+              Dein Zettelkasten (Fächer 1 bis 5)
+            </h2>
+            <button
+              type="button"
+              className="info-pill-btn"
+              onClick={onOpenZettelkastenInfo}
+              aria-label="Info: Wie funktioniert der Zettelkasten?"
+            >
+              <span aria-hidden="true">ℹ️</span> Info
+            </button>
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {boxSummaries.map((summary) => (
+            {boxSummaries.map((summary) => {
+              const solvedCards = Math.max(0, summary.totalCards - summary.revealedOnlyCards);
+              const cardDetail =
+                summary.revealedOnlyCards === 0
+                  ? `${formatCount(summary.totalCards, 'Karte', 'Karten')} · selbst gelöst`
+                  : solvedCards > 0
+                    ? `${formatCount(summary.totalCards, 'Karte', 'Karten')} (${solvedCards} selbst gelöst · ${formatCount(summary.revealedOnlyCards, 'Lösung', 'Lösungen')} angesehen)`
+                    : `${formatCount(summary.totalCards, 'Karte', 'Karten')} (nur ${pluralize(summary.revealedOnlyCards, 'Lösung', 'Lösungen')} angesehen)`;
+              return (
               <div key={summary.moduleId} className="card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                   <strong style={{ fontSize: '1rem' }}>{summary.title}</strong>
                   <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', textAlign: 'right' }}>
-                    {formatCount(summary.totalCards, 'Karte', 'Karten')}
-                    {summary.revealedOnlyCards > 0
-                      ? ` (${summary.revealedOnlyCards} nur angesehen)`
-                      : ''}
+                    {cardDetail}
                   </span>
                 </div>
                 <div className="box-bars">
@@ -274,7 +300,8 @@ export function AnalyticsView({
                   </p>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
