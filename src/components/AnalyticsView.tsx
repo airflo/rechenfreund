@@ -70,7 +70,7 @@ export function AnalyticsView({
     return map;
   }, [attempts]);
 
-  const totalSolved = outcomeSummary.solvedTotal;
+  const totalAttempts = outcomeSummary.totalAttempts;
   const completedLearnUnits = learningProgress.filter((u) => u.completed).length;
 
   const formatDate = (ts: number) =>
@@ -104,13 +104,8 @@ export function AnalyticsView({
         </p>
         <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
           <div className="box-bar" style={{ flex: 1 }}>
-            <span className="box-bar__count">{totalSolved}</span>
-            <span>{pluralize(totalSolved, 'Aufgabe selbst gelöst', 'Aufgaben selbst gelöst')}</span>
-            {outcomeSummary.solvedWithHint > 0 && (
-              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                inkl. {outcomeSummary.solvedWithHint} mit Tipp
-              </span>
-            )}
+            <span className="box-bar__count">{totalAttempts}</span>
+            <span>{pluralize(totalAttempts, 'Aufgabe', 'Aufgaben')}</span>
           </div>
           <div className="box-bar" style={{ flex: 1 }}>
             <span className="box-bar__count">{sessions.length}</span>
