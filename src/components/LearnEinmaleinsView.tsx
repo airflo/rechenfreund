@@ -9,6 +9,8 @@ import { FireworksOverlay } from './FireworksOverlay';
 
 interface LearnEinmaleinsViewProps {
   preferences: AppPreferences;
+  selectedRowNumber?: number | null;
+  onSelectRow?: (row: number | null) => void;
   onExit: () => void;
   onPracticeRow: (row: number) => void;
   onDataChanged: () => void;
@@ -16,17 +18,30 @@ interface LearnEinmaleinsViewProps {
 
 export function LearnEinmaleinsView({
   preferences,
+  selectedRowNumber = null,
+  onSelectRow,
   onExit,
   onPracticeRow,
   onDataChanged,
 }: LearnEinmaleinsViewProps) {
   const [progressMap, setProgressMap] = useState<Record<string, LearningUnitProgress>>({});
-  const [selectedRow, setSelectedRow] = useState<EinmaleinsRow | null>(null);
+  const [localRowNumber, setLocalRowNumber] = useState<number | null>(selectedRowNumber);
   const [hideAnswers, setHideAnswers] = useState(false);
   const [revealedFactors, setRevealedFactors] = useState<Set<number>>(new Set());
   const [burstKey, setBurstKey] = useState(0);
 
+  const effectiveRowNumber = onSelectRow ? selectedRowNumber : localRowNumber;
+  const selectedRow =
+    effectiveRowNumber !== null
+      ? EINMALEINS_ROWS.find((r) => r.row === effectiveRowNumber) ?? null
+      : null;
+
   useScrollToTop(selectedRow ? `row-${selectedRow.row}` : 'overview');
+
+  useEffect(() => {
+    setHideAnswers(false);
+    setRevealedFactors(new Set());
+  }, [effectiveRowNumber]);
 
   useEffect(() => {
     void getLearningProgressByModule('learn-einmaleins').then((items) => {
@@ -39,7 +54,11 @@ export function LearnEinmaleinsView({
   }, []);
 
   const openRow = (row: EinmaleinsRow) => {
-    setSelectedRow(row);
+    if (onSelectRow) {
+      onSelectRow(row.row);
+    } else {
+      setLocalRowNumber(row.row);
+    }
     setHideAnswers(false);
     setRevealedFactors(new Set());
 
@@ -54,6 +73,14 @@ export function LearnEinmaleinsView({
     };
     setProgressMap((prev) => ({ ...prev, [row.unitKey]: updated }));
     void saveLearningUnitProgress(updated).then(() => onDataChanged());
+  };
+
+  const closeRow = () => {
+    if (onSelectRow) {
+      onSelectRow(null);
+    } else {
+      setLocalRowNumber(null);
+    }
   };
 
   const toggleCompleted = (row: EinmaleinsRow) => {
@@ -94,7 +121,7 @@ export function LearnEinmaleinsView({
       <>
         <FireworksOverlay burstKey={burstKey} intensity="small" disabled={preferences.reducedMotion} />
         <header className="top-bar">
-          <button type="button" className="icon-btn" onClick={() => setSelectedRow(null)}>
+          <button type="button" className="icon-btn" onClick={closeRow}>
             ← Alle Reihen
           </button>
           <span className="top-bar__title">{selectedRow.title}</span>
