@@ -1,5 +1,10 @@
 import { useMemo, useState } from 'react';
-import { computePatternInsights, summarizeBoxesByModule } from '../engine/analytics';
+import {
+  computePatternInsights,
+  summarizeAttemptOutcomes,
+  summarizeBoxesByModule,
+  summarizeSessionOutcomes,
+} from '../engine/analytics';
 import { getModuleTitle } from '../modules/registry';
 import { deleteTrainingSession } from '../storage/repository';
 import { AttemptRecord, LearningUnitProgress, LeitnerCard, TrainingSession } from '../storage/schema';
@@ -16,6 +21,27 @@ interface AnalyticsViewProps {
 
 const BOX_LABELS = ['Neu / Üben', 'Wächst', 'Gut', 'Sicher', 'Profi'];
 
+function formatSessionBreakdown(
+  solvedTotal: number,
+  solvedWithHint: number,
+  revealedSolution: number,
+): string {
+  const parts: string[] = [];
+  if (solvedTotal > 0) {
+    const base = `${solvedTotal} ${solvedTotal === 1 ? 'Aufgabe' : 'Aufgaben'} gelöst`;
+    parts.push(solvedWithHint > 0 ? `${base} (${solvedWithHint} mit Tipp)` : base);
+  }
+  if (revealedSolution > 0) {
+    parts.push(
+      `${revealedSolution} ${revealedSolution === 1 ? 'Lösung' : 'Lösungen'} angesehen`,
+    );
+  }
+  if (parts.length === 0) {
+    return '0 Aufgaben gelöst';
+  }
+  return parts.join(' · ');
+}
+
 export function AnalyticsView({
   cards,
   sessions,
@@ -28,8 +54,22 @@ export function AnalyticsView({
 
   const insights = useMemo(() => computePatternInsights(attempts, 3), [attempts]);
   const boxSummaries = useMemo(() => summarizeBoxesByModule(cards), [cards]);
+  const outcomeSummary = useMemo(() => summarizeAttemptOutcomes(attempts), [attempts]);
 
-  const totalSolved = attempts.length;
+  const attemptsBySession = useMemo(() => {
+    const map = new Map<string, AttemptRecord[]>();
+    for (const attempt of attempts) {
+      const list = map.get(attempt.sessionId);
+      if (list) {
+        list.push(attempt);
+      } else {
+        map.set(attempt.sessionId, [attempt]);
+      }
+    }
+    return map;
+  }, [attempts]);
+
+  const totalSolved = outcomeSummary.solvedTotal;
   const completedLearnUnits = learningProgress.filter((u) => u.completed).length;
 
   const formatDate = (ts: number) =>
@@ -39,6 +79,10 @@ export function AnalyticsView({
       hour: '2-digit',
       minute: '2-digit',
     }).format(new Date(ts));
+
+  const sessionToDeleteSummary = sessionToDelete
+    ? summarizeSessionOutcomes(sessionToDelete, attemptsBySession.get(sessionToDelete.id))
+    : null;
 
   return (
     <main className="main-content">
@@ -52,6 +96,11 @@ export function AnalyticsView({
           <div className="box-bar" style={{ flex: 1 }}>
             <span className="box-bar__count">{totalSolved}</span>
             <span>{totalSolved === 1 ? 'Aufgabe gelöst' : 'Aufgaben gelöst'}</span>
+            {outcomeSummary.solvedWithHint > 0 && (
+              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                inkl. {outcomeSummary.solvedWithHint} mit Tipp
+              </span>
+            )}
           </div>
           <div className="box-bar" style={{ flex: 1 }}>
             <span className="box-bar__count">{sessions.length}</span>
@@ -62,6 +111,23 @@ export function AnalyticsView({
             <span>Lern-Häkchen</span>
           </div>
         </div>
+
+        {outcomeSummary.totalAttempts > 0 && (
+          <div className="outcome-breakdown" aria-label="Aufschlüsselung der Ergebnisse">
+            <div className="outcome-pill outcome-pill--solved">
+              <span className="outcome-pill__count">{outcomeSummary.solvedWithoutHint}</span>
+              <span>Selbst gelöst</span>
+            </div>
+            <div className="outcome-pill outcome-pill--hint">
+              <span className="outcome-pill__count">{outcomeSummary.solvedWithHint}</span>
+              <span>Mit Tipp gelöst</span>
+            </div>
+            <div className="outcome-pill outcome-pill--revealed">
+              <span className="outcome-pill__count">{outcomeSummary.revealedSolution}</span>
+              <span>Lösung angesehen</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Pattern insights: strengths & gentle recommendations */}
@@ -111,7 +177,9 @@ export function AnalyticsView({
                         <div style={{ minInlineSize: 0 }}>
                           <div style={{ fontWeight: 800, fontSize: '0.94rem' }}>{item.label}</div>
                           <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                            {item.attemptCount} Aufgaben geübt · Zettelkasten wiederholt diese sanft
+                            {item.attemptCount} Aufgaben geübt
+                            {item.revealedCount > 0 ? ` (${item.revealedCount}× Lösung angesehen)` : ''} ·
+                            Zettelkasten wiederholt diese sanft
                           </div>
                         </div>
                         <button
@@ -161,10 +229,13 @@ export function AnalyticsView({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {boxSummaries.map((summary) => (
               <div key={summary.moduleId} className="card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                   <strong style={{ fontSize: '1rem' }}>{summary.title}</strong>
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', textAlign: 'right' }}>
                     {summary.totalCards} {summary.totalCards === 1 ? 'Karte' : 'Karten'}
+                    {summary.revealedOnlyCards > 0
+                      ? ` (${summary.revealedOnlyCards} nur angesehen)`
+                      : ''}
                   </span>
                 </div>
                 <div className="box-bars">
@@ -188,6 +259,15 @@ export function AnalyticsView({
                     </div>
                   ))}
                 </div>
+                {summary.lastRevealedCards > 0 && (
+                  <p className="zettel-revealed-note">
+                    👀 {summary.lastRevealedCards}{' '}
+                    {summary.lastRevealedCards === 1
+                      ? 'Aufgabe mit angesehener Lösung ist'
+                      : 'Aufgaben mit angesehener Lösung sind'}{' '}
+                    in Fach 1 zum Wiederholen vorgemerkt.
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -205,35 +285,45 @@ export function AnalyticsView({
               Noch keine abgeschlossenen oder gestarteten Trainingseinheiten vorhanden.
             </p>
           ) : (
-            sessions.map((session) => (
-              <div
-                key={session.id}
-                className="insight-item"
-                style={{ alignItems: 'flex-start' }}
-              >
-                <div style={{ minInlineSize: 0 }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.96rem' }}>
-                    {getModuleTitle(session.moduleId)}
-                  </div>
-                  <div style={{ fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
-                    {session.configLabel}
-                  </div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    {formatDate(session.startedAt)} · {session.solvedCount}{' '}
-                    {session.solvedCount === 1 ? 'Aufgabe' : 'Aufgaben'}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="btn-soft-danger"
-                  style={{ padding: '6px 10px', fontSize: '0.82rem', flexShrink: 0 }}
-                  onClick={() => setSessionToDelete(session)}
-                  aria-label={`Trainingseinheit ${getModuleTitle(session.moduleId)} vom ${formatDate(session.startedAt)} löschen`}
+            sessions.map((session) => {
+              const sessionSummary = summarizeSessionOutcomes(
+                session,
+                attemptsBySession.get(session.id),
+              );
+              return (
+                <div
+                  key={session.id}
+                  className="insight-item"
+                  style={{ alignItems: 'flex-start' }}
                 >
-                  Löschen
-                </button>
-              </div>
-            ))
+                  <div style={{ minInlineSize: 0 }}>
+                    <div style={{ fontWeight: 800, fontSize: '0.96rem' }}>
+                      {getModuleTitle(session.moduleId)}
+                    </div>
+                    <div style={{ fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
+                      {session.configLabel}
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      {formatDate(session.startedAt)} ·{' '}
+                      {formatSessionBreakdown(
+                        sessionSummary.solvedTotal,
+                        sessionSummary.solvedWithHint,
+                        sessionSummary.revealedSolution,
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-soft-danger"
+                    style={{ padding: '6px 10px', fontSize: '0.82rem', flexShrink: 0 }}
+                    onClick={() => setSessionToDelete(session)}
+                    aria-label={`Trainingseinheit ${getModuleTitle(session.moduleId)} vom ${formatDate(session.startedAt)} löschen`}
+                  >
+                    Löschen
+                  </button>
+                </div>
+              );
+            })
           )}
         </div>
       </section>
@@ -242,8 +332,8 @@ export function AnalyticsView({
         open={sessionToDelete !== null}
         title="Trainingseinheit löschen?"
         description={
-          sessionToDelete
-            ? `Möchtest du die Einheit „${getModuleTitle(sessionToDelete.moduleId)}“ (${sessionToDelete.solvedCount} Aufgaben) wirklich entfernen? Andere Einheiten und Einstellungen bleiben erhalten.`
+          sessionToDelete && sessionToDeleteSummary
+            ? `Möchtest du die Einheit „${getModuleTitle(sessionToDelete.moduleId)}“ (${formatSessionBreakdown(sessionToDeleteSummary.solvedTotal, sessionToDeleteSummary.solvedWithHint, sessionToDeleteSummary.revealedSolution)}) wirklich entfernen? Andere Einheiten und Einstellungen bleiben erhalten.`
             : ''
         }
         confirmLabel="Einheit löschen"

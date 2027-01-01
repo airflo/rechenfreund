@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { additionModule } from '../../modules/practice/addition';
 import { PracticeTask } from '../../modules/types';
-import { selectNextTask, updateLeitnerCard } from '../leitner';
+import { isRevealedOnlyCard, selectNextTask, updateLeitnerCard } from '../leitner';
 
 const sampleTask: PracticeTask = {
   taskKey: 'addition:7+5:r10',
@@ -109,6 +109,53 @@ describe('Leitner Zettelkasten engine', () => {
       },
     );
     expect(demoted.box).toBe(1);
+    expect(demoted.lastOutcome).toBe('revealed-solution');
+    expect(demoted.revealedCount).toBe(1);
+    // Preserves legacy card's prior solved count instead of losing it
+    expect(demoted.solvedCount).toBe(4);
+    expect(isRevealedOnlyCard(demoted)).toBe(false);
+  });
+
+  it('marks newly revealed-solution cards as revealed-only for repetition and clears that flag once solved', () => {
+    const revealedCard = updateLeitnerCard(undefined, {
+      task: sampleTask,
+      tries: 2,
+      usedHint: false,
+      revealedSolution: true,
+      responseMs: 9000,
+      now: 1000,
+    });
+    expect(revealedCard.box).toBe(1);
+    expect(revealedCard.solvedCount).toBe(0);
+    expect(revealedCard.revealedCount).toBe(1);
+    expect(revealedCard.lastOutcome).toBe('revealed-solution');
+    expect(isRevealedOnlyCard(revealedCard)).toBe(true);
+
+    const cfg = additionModule.normalizeConfig({ range: 10, carryMode: 'with' });
+    const replayed = selectNextTask(
+      additionModule,
+      cfg,
+      [revealedCard],
+      [],
+      revealedCard.nextDueAt + 1000,
+      () => 0.1,
+    );
+    expect(replayed.fromReview).toBe(true);
+    expect(replayed.reviewReason).toBe('revealed');
+
+    const solvedWithHint = updateLeitnerCard(revealedCard, {
+      task: sampleTask,
+      tries: 2,
+      usedHint: true,
+      revealedSolution: false,
+      responseMs: 5000,
+      now: 5000,
+    });
+    expect(solvedWithHint.solvedCount).toBe(1);
+    expect(solvedWithHint.hintSolvedCount).toBe(1);
+    expect(solvedWithHint.revealedCount).toBe(1);
+    expect(solvedWithHint.lastOutcome).toBe('solved-with-hint');
+    expect(isRevealedOnlyCard(solvedWithHint)).toBe(false);
   });
 
   it('replays due matching Zettelkasten cards without repeating immediately', () => {
@@ -125,6 +172,7 @@ describe('Leitner Zettelkasten engine', () => {
     // Eligible when not in recentKeys and rng < 0.45
     const picked = selectNextTask(additionModule, cfg, [card], [], card.nextDueAt + 1000, () => 0.1);
     expect(picked.fromReview).toBe(true);
+    expect(picked.reviewReason).toBe('due');
     expect(picked.task.taskKey).toBe(sampleTask.taskKey);
 
     // Skipped if just shown

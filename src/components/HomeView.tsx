@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isRevealedOnlyCard } from '../engine/leitner';
 import { LEARN_MODULES, PRACTICE_MODULES } from '../modules/registry';
 import {
   ActivePracticeState,
@@ -44,6 +45,9 @@ export function HomeView({
   const getTotalCards = (moduleId: string) =>
     cards.filter((c) => c.moduleId === moduleId).length;
 
+  const getRevealedOnlyCount = (moduleId: string) =>
+    cards.filter((c) => c.moduleId === moduleId && isRevealedOnlyCard(c)).length;
+
   const getCompletedLearnUnits = (moduleId: string) =>
     learningProgress.filter((u) => u.moduleId === moduleId && u.completed).length;
 
@@ -82,18 +86,23 @@ export function HomeView({
 
           {resumeSummary.isRound && resumeSummary.totalSteps !== null && (
             <div className="round-dots" aria-hidden="true" style={{ justifyContent: 'flex-start' }}>
-              {Array.from({ length: resumeSummary.totalSteps }, (_, idx) => (
-                <span
-                  key={idx}
-                  className={`round-dot ${
-                    idx < resumeSummary.solvedCount
-                      ? 'round-dot--done'
-                      : idx === resumeSummary.solvedCount
-                        ? 'round-dot--current'
-                        : ''
-                  }`}
-                />
-              ))}
+              {Array.from({ length: resumeSummary.totalSteps }, (_, idx) => {
+                const outcome = resumeSummary.roundOutcomes[idx];
+                return (
+                  <span
+                    key={idx}
+                    className={`round-dot ${
+                      idx < resumeSummary.completedCount
+                        ? outcome === 'revealed-solution'
+                          ? 'round-dot--revealed'
+                          : 'round-dot--done'
+                        : idx === resumeSummary.completedCount
+                          ? 'round-dot--current'
+                          : ''
+                    }`}
+                  />
+                );
+              })}
             </div>
           )}
 
@@ -120,6 +129,24 @@ export function HomeView({
           {PRACTICE_MODULES.map((mod) => {
             const total = getTotalCards(mod.id);
             const mastered = getMasteredCount(mod.id);
+            const revealedOnly = getRevealedOnlyCount(mod.id);
+            const solvedCards = total - revealedOnly;
+            const badgeClass =
+              mastered > 0
+                ? 'module-card__badge--done'
+                : solvedCards === 0 && revealedOnly > 0
+                  ? 'module-card__badge--review'
+                  : '';
+            const badgeText =
+              total === 0
+                ? 'Neu starten'
+                : mastered > 0
+                  ? `${mastered} schon sicher`
+                  : solvedCards > 0
+                    ? revealedOnly > 0
+                      ? `${solvedCards} geübt · ${revealedOnly} zum Wiederholen`
+                      : `${solvedCards} im Zettelkasten`
+                    : `${revealedOnly} zum Wiederholen`;
             return (
               <button
                 key={mod.id}
@@ -138,13 +165,7 @@ export function HomeView({
                 <span className="module-card__meta">
                   {moduleConfigLabels[mod.id] ?? mod.subtitle}
                 </span>
-                <span className={`module-card__badge ${mastered > 0 ? 'module-card__badge--done' : ''}`}>
-                  {total === 0
-                    ? 'Neu starten'
-                    : mastered > 0
-                      ? `${mastered} schon sicher`
-                      : `${total} im Zettelkasten`}
-                </span>
+                <span className={`module-card__badge ${badgeClass}`}>{badgeText}</span>
               </button>
             );
           })}

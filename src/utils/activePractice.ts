@@ -1,5 +1,5 @@
 import { getPracticeModule } from '../modules/registry';
-import { ActivePracticeState } from '../storage/schema';
+import { ActivePracticeState, AttemptOutcomeKind } from '../storage/schema';
 
 export interface ActivePracticeSummary {
   moduleId: string;
@@ -9,6 +9,9 @@ export interface ActivePracticeSummary {
   accentSoft: string;
   isRound: boolean;
   solvedCount: number;
+  completedCount: number;
+  revealedCount: number;
+  roundOutcomes: AttemptOutcomeKind[];
   currentStep: number;
   totalSteps: number | null;
   badgeLabel: string;
@@ -29,7 +32,8 @@ export function isResumablePracticeState(
   if (!state.currentTask || !state.session) return false;
 
   const normalized = module.normalizeConfig(state.config);
-  if (normalized.mode === 'round' && state.solvedCount >= normalized.roundSize) {
+  const completedCount = state.completedCount ?? state.solvedCount;
+  if (normalized.mode === 'round' && completedCount >= normalized.roundSize) {
     return false;
   }
 
@@ -49,10 +53,12 @@ export function describeActivePracticeProgress(
   const normalized = module.normalizeConfig(state.config);
   const configLabel = state.session.configLabel || module.describeConfig(normalized);
   const isRound = normalized.mode === 'round';
+  const completedCount = state.completedCount ?? state.solvedCount;
+  const revealedCount = state.revealedCount ?? 0;
   const totalSteps = isRound ? normalized.roundSize : null;
   const currentStep = isRound
-    ? Math.min(state.solvedCount + 1, normalized.roundSize)
-    : state.solvedCount + 1;
+    ? Math.min(completedCount + 1, normalized.roundSize)
+    : completedCount + 1;
 
   const badgeLabel = state.paused
     ? isRound
@@ -65,8 +71,10 @@ export function describeActivePracticeProgress(
   const headline = isRound
     ? `Weiter geht’s bei Aufgabe ${currentStep} von ${normalized.roundSize}`
     : state.solvedCount > 0
-      ? `Weiter geht’s nach ${state.solvedCount} ${state.solvedCount === 1 ? 'Aufgabe' : 'Aufgaben'}`
-      : 'Weiter geht’s beim freien Üben';
+      ? `Weiter geht’s nach ${state.solvedCount} ${state.solvedCount === 1 ? 'gelösten Aufgabe' : 'gelösten Aufgaben'}`
+      : revealedCount > 0
+        ? `Weiter geht’s beim freien Üben (${revealedCount} ${revealedCount === 1 ? 'Lösung' : 'Lösungen'} angesehen)`
+        : 'Weiter geht’s beim freien Üben';
 
   return {
     moduleId: module.id,
@@ -76,6 +84,9 @@ export function describeActivePracticeProgress(
     accentSoft: module.accentSoft,
     isRound,
     solvedCount: state.solvedCount,
+    completedCount,
+    revealedCount,
+    roundOutcomes: state.roundOutcomes ?? [],
     currentStep,
     totalSteps,
     badgeLabel,
