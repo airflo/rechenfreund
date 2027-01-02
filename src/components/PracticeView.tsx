@@ -38,7 +38,9 @@ import {
 import { getWrongAnswerFeedback } from '../utils/feedback';
 import {
   formatAnswerSlotAriaLabel,
+  getDisplayedRoundTaskNumber,
   getFeedbackAdvanceDelayMs,
+  getRoundDotState,
 } from '../utils/feedbackTiming';
 import { pickMessage } from '../utils/messages';
 import { formatCount, formatDueCardsHint, pluralize } from '../utils/pluralize';
@@ -322,6 +324,8 @@ export function PracticeView({
       setSlotStatus('default');
       setMood('idle');
       setSpeech(pickMessage('ready', countSoFar));
+      setBurstKey(0);
+      setBurstIntensity('small');
       setIsAdvancing(false);
       setAwaitingManualAdvance(false);
       startTaskTimer(0);
@@ -386,6 +390,8 @@ export function PracticeView({
       if (!module) return;
       exitingSessionRef.current = false;
       clearPendingAdvance();
+      setBurstKey(0);
+      setBurstIntensity('small');
       await saveModuleSettings(module.id, activeConfig);
 
       const now = Date.now();
@@ -467,6 +473,8 @@ export function PracticeView({
       if (!module || !isResumablePracticeState(saved)) return;
       exitingSessionRef.current = false;
       clearPendingAdvance();
+      setBurstKey(0);
+      setBurstIntensity('small');
 
       const normalized = module.normalizeConfig(saved.config);
       const savedCompleted = saved.completedCount ?? saved.solvedCount;
@@ -614,6 +622,8 @@ export function PracticeView({
     if (!configLoaded || !module) return;
 
     if (routeStage === 'setup') {
+      setBurstKey(0);
+      setBurstIntensity('small');
       if (stage === 'playing') {
         pauseTaskTimer();
         const snapshot = buildPausedSnapshot();
@@ -761,6 +771,12 @@ export function PracticeView({
       } | null = null;
       let nextRecentKeys = recentKeysRef.current;
 
+      const delayMs = getFeedbackAdvanceDelayMs(
+        preferences.feedbackAdvanceMode,
+        outcome.revealedSolution,
+      );
+      pendingFinishRef.current = finishedRound;
+
       if (!finishedRound) {
         nextSelection = selectNextTask(module, config, nextCards, recentKeysRef.current);
         nextRecentKeys = [...recentKeysRef.current.slice(-6), nextSelection.task.taskKey];
@@ -774,6 +790,11 @@ export function PracticeView({
       } else {
         exitingSessionRef.current = true;
         pendingNextRef.current = null;
+      }
+
+      if (delayMs === null) {
+        setAwaitingManualAdvance(true);
+        focusElementSafely(submitButtonRef);
       }
 
       const promptStr = `${currentTask.operandA} ${currentTask.operator} ${currentTask.operandB}`;
@@ -854,16 +875,7 @@ export function PracticeView({
         }
       };
 
-      pendingFinishRef.current = finishedRound;
-      const delayMs = getFeedbackAdvanceDelayMs(
-        preferences.feedbackAdvanceMode,
-        outcome.revealedSolution,
-      );
-
-      if (delayMs === null) {
-        setAwaitingManualAdvance(true);
-        focusElementSafely(submitButtonRef);
-      } else {
+      if (delayMs !== null) {
         advanceTimerRef.current = window.setTimeout(() => {
           advanceTimerRef.current = null;
           commitPendingAdvance();
@@ -1081,6 +1093,8 @@ export function PracticeView({
     exitingSessionRef.current = true;
     setPauseDialogOpen(false);
     clearPendingAdvance();
+    setBurstKey(0);
+    setBurstIntensity('small');
     sessionRef.current = null;
     setCurrentTask(null);
     setIsAdvancing(false);
@@ -1474,6 +1488,8 @@ export function PracticeView({
                 type="button"
                 className="btn-secondary"
                 onClick={() => {
+                  setBurstKey(0);
+                  setBurstIntensity('small');
                   setStage('setup');
                   onLeaveRoundToSetup();
                 }}
@@ -1498,12 +1514,18 @@ export function PracticeView({
         ? 'companion-speech--encourage'
         : '';
 
+  const displayedRoundTaskNumber = getDisplayedRoundTaskNumber(
+    completedCount,
+    config.roundSize,
+    isAdvancing,
+  );
+
   const playingTitle =
     config.mode === 'free'
       ? completedCount > 0
         ? formatCount(completedCount, 'Aufgabe', 'Aufgaben')
         : 'Freies Üben'
-      : `Aufgabe ${Math.min(completedCount + 1, config.roundSize)} von ${config.roundSize}`;
+      : `Aufgabe ${displayedRoundTaskNumber} von ${config.roundSize}`;
 
   return (
     <div className="practice-playing-shell">
@@ -1538,18 +1560,18 @@ export function PracticeView({
         {config.mode === 'round' && (
           <div className="round-dots" aria-hidden="true">
             {Array.from({ length: config.roundSize }, (_, idx) => {
-              const outcome = roundOutcomes[idx];
+              const dotState = getRoundDotState(idx, completedCount, roundOutcomes, isAdvancing);
               return (
                 <span
                   key={idx}
                   className={`round-dot ${
-                    idx < completedCount
-                      ? outcome === 'revealed-solution'
+                    dotState === 'done'
+                      ? 'round-dot--done'
+                      : dotState === 'revealed'
                         ? 'round-dot--revealed'
-                        : 'round-dot--done'
-                      : idx === completedCount
-                        ? 'round-dot--current'
-                        : ''
+                        : dotState === 'current'
+                          ? 'round-dot--current'
+                          : ''
                   }`}
                 />
               );
