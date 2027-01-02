@@ -84,15 +84,23 @@ export function ZettelkastenInfoView({ companion, onBack }: ZettelkastenInfoView
 
         <section aria-labelledby="heading-zk-outcomes">
           <h2 id="heading-zk-outcomes" className="section-heading">
-            „Selbst gelöst“ und „Lösung angesehen“
+            „Selbst gelöst“, „Mit Tipp gelöst“ und „Lösung angesehen“
           </h2>
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div className="info-outcome-item info-outcome-item--solved">
               <strong className="info-outcome-item__title">✓ Selbst gelöst</strong>
               <p className="info-outcome-item__text">
-                Die Aufgabe wurde eigenständig richtig gerechnet. Klappt sie beim 1. Versuch
-                flüssig, rückt sie ein Fach weiter nach oben. War kurzes Überlegen oder ein kleiner
-                Tipp nötig, bleibt sie ganz ohne Druck in Fach 1 oder Fach 2 zum Festigen.
+                Die Aufgabe wurde ohne Tipp eigenständig richtig gerechnet. Klappt sie beim 1.
+                Versuch flüssig, rückt sie ein Fach weiter nach oben.
+              </p>
+            </div>
+
+            <div className="info-outcome-item info-outcome-item--hint">
+              <strong className="info-outcome-item__title">💡 Mit Tipp gelöst</strong>
+              <p className="info-outcome-item__text">
+                Die Aufgabe wurde mit Hilfe eines kleinen Tipps richtig gelöst. Sie wird im
+                Lernblick getrennt von „selbst gelöst“ gezählt und bleibt ganz ohne Druck in Fach 1
+                oder Fach 2 zum Festigen.
               </p>
             </div>
 

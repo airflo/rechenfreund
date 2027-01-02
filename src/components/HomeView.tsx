@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isRevealedOnlyCard } from '../engine/leitner';
+import { classifyCardOutcome } from '../engine/leitner';
 import { LEARN_MODULES, PRACTICE_MODULES } from '../modules/registry';
 import {
   ActivePracticeState,
@@ -40,14 +40,25 @@ export function HomeView({
   const info = COMPANION_INFO[companion];
   const resumeSummary = activePractice ? describeActivePracticeProgress(activePractice) : null;
 
-  const getMasteredCount = (moduleId: string) =>
-    cards.filter((c) => c.moduleId === moduleId && c.box >= 4).length;
-
-  const getTotalCards = (moduleId: string) =>
-    cards.filter((c) => c.moduleId === moduleId).length;
-
-  const getRevealedOnlyCount = (moduleId: string) =>
-    cards.filter((c) => c.moduleId === moduleId && isRevealedOnlyCard(c)).length;
+  const getModuleCardStats = (moduleId: string) => {
+    let mastered = 0;
+    let solvedWithoutHint = 0;
+    let solvedWithHint = 0;
+    let revealed = 0;
+    for (const card of cards) {
+      if (card.moduleId !== moduleId) continue;
+      if (card.box >= 4) mastered += 1;
+      const kind = classifyCardOutcome(card);
+      if (kind === 'revealed-solution') {
+        revealed += 1;
+      } else if (kind === 'solved-with-hint') {
+        solvedWithHint += 1;
+      } else {
+        solvedWithoutHint += 1;
+      }
+    }
+    return { mastered, solvedWithoutHint, solvedWithHint, revealed };
+  };
 
   const getCompletedLearnUnits = (moduleId: string) =>
     learningProgress.filter((u) => u.moduleId === moduleId && u.completed).length;
@@ -128,21 +139,19 @@ export function HomeView({
         </h2>
         <div className="module-grid">
           {PRACTICE_MODULES.map((mod) => {
-            const total = getTotalCards(mod.id);
-            const mastered = getMasteredCount(mod.id);
-            const revealedOnly = getRevealedOnlyCount(mod.id);
-            const solvedCards = total - revealedOnly;
+            const stats = getModuleCardStats(mod.id);
             const hasActivePractice = activePractice?.moduleId === mod.id;
             const badgeClass =
-              mastered > 0
+              stats.mastered > 0 ||
+              (stats.solvedWithoutHint > 0 && stats.solvedWithHint === 0 && stats.revealed === 0)
                 ? 'module-card__badge--done'
-                : solvedCards === 0 && revealedOnly > 0
+                : stats.solvedWithoutHint === 0 && stats.solvedWithHint === 0 && stats.revealed > 0
                   ? 'module-card__badge--review'
                   : '';
             const badgeText = describeTopicCardBadge({
-              totalCards: total,
-              masteredCards: mastered,
-              revealedOnlyCards: revealedOnly,
+              solvedWithoutHintCards: stats.solvedWithoutHint,
+              solvedWithHintCards: stats.solvedWithHint,
+              revealedCards: stats.revealed,
               hasActivePractice,
             });
             return (

@@ -5,7 +5,7 @@ import {
   LeitnerCard,
   TrainingSession,
 } from '../storage/schema';
-import { isRevealedOnlyCard } from './leitner';
+import { classifyCardOutcome, isRevealedOnlyCard } from './leitner';
 
 export interface AttemptOutcomeBreakdown {
   totalAttempts: number;
@@ -34,6 +34,12 @@ export interface ModuleBoxSummary {
   title: string;
   boxes: [number, number, number, number, number];
   totalCards: number;
+  /** Cards classified as "selbst gelöst" */
+  solvedWithoutHintCards: number;
+  /** Cards classified as "mit Tipp gelöst" */
+  solvedWithHintCards: number;
+  /** Cards classified as "Lösung angesehen" */
+  revealedCards: number;
   /** Cards currently queued in Fach 1 whose last interaction was viewing the solution */
   lastRevealedCards: number;
   /** Cards that have only ever had their solution revealed and were never solved yet */
@@ -312,6 +318,9 @@ export function summarizeBoxesByModule(cards: LeitnerCard[]): ModuleBoxSummary[]
     string,
     {
       boxes: [number, number, number, number, number];
+      solvedWithoutHintCards: number;
+      solvedWithHintCards: number;
+      revealedCards: number;
       lastRevealedCards: number;
       revealedOnlyCards: number;
     }
@@ -322,12 +331,23 @@ export function summarizeBoxesByModule(cards: LeitnerCard[]): ModuleBoxSummary[]
     if (!entry) {
       entry = {
         boxes: [0, 0, 0, 0, 0],
+        solvedWithoutHintCards: 0,
+        solvedWithHintCards: 0,
+        revealedCards: 0,
         lastRevealedCards: 0,
         revealedOnlyCards: 0,
       };
       byModule.set(card.moduleId, entry);
     }
     entry.boxes[card.box - 1] += 1;
+    const kind = classifyCardOutcome(card);
+    if (kind === 'revealed-solution') {
+      entry.revealedCards += 1;
+    } else if (kind === 'solved-with-hint') {
+      entry.solvedWithHintCards += 1;
+    } else {
+      entry.solvedWithoutHintCards += 1;
+    }
     if (card.lastOutcome === 'revealed-solution') {
       entry.lastRevealedCards += 1;
     }
@@ -341,6 +361,9 @@ export function summarizeBoxesByModule(cards: LeitnerCard[]): ModuleBoxSummary[]
     title: getModuleTitle(moduleId),
     boxes: entry.boxes,
     totalCards: entry.boxes.reduce((a, b) => a + b, 0),
+    solvedWithoutHintCards: entry.solvedWithoutHintCards,
+    solvedWithHintCards: entry.solvedWithHintCards,
+    revealedCards: entry.revealedCards,
     lastRevealedCards: entry.lastRevealedCards,
     revealedOnlyCards: entry.revealedOnlyCards,
   }));

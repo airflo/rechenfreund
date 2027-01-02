@@ -1,5 +1,5 @@
 import { PracticeModuleDefinition, PracticeTask } from '../modules/types';
-import { classifyAttemptOutcome, LeitnerCard } from '../storage/schema';
+import { AttemptOutcomeKind, classifyAttemptOutcome, LeitnerCard } from '../storage/schema';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -32,6 +32,21 @@ export interface AttemptOutcome {
  */
 export function isRevealedOnlyCard(card: LeitnerCard): boolean {
   return (card.revealedCount ?? 0) > 0 && (card.solvedCount ?? 0) === 0;
+}
+
+/**
+ * Classifies a Zettelkasten card into the three uniform outcome categories:
+ * - 'solved' ("selbst gelöst")
+ * - 'solved-with-hint' ("mit Tipp gelöst")
+ * - 'revealed-solution' ("Lösung angesehen")
+ */
+export function classifyCardOutcome(card: LeitnerCard): AttemptOutcomeKind {
+  if (card.lastOutcome) return card.lastOutcome;
+  if (isRevealedOnlyCard(card)) return 'revealed-solution';
+  if ((card.hintSolvedCount ?? 0) > 0 && (card.solvedCount ?? 0) <= (card.hintSolvedCount ?? 0)) {
+    return 'solved-with-hint';
+  }
+  return 'solved';
 }
 
 /**

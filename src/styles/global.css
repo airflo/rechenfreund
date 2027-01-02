@@ -320,10 +320,12 @@ button:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 9px;
-  border-radius: var(--radius-full);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
   font-size: 0.76rem;
   font-weight: 800;
+  line-height: 1.3;
+  text-align: left;
   background-color: var(--bg-subtle);
   color: var(--text-secondary);
 }
@@ -883,6 +885,11 @@ button:focus-visible,
 .info-outcome-item--solved {
   background-color: var(--accent-green-soft);
   color: var(--accent-green-dark);
+}
+
+.info-outcome-item--hint {
+  background-color: var(--accent-blue-soft);
+  color: #2b5d8a;
 }
 
 .info-outcome-item--revealed {

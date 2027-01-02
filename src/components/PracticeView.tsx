@@ -1409,11 +1409,17 @@ export function PracticeView({
     const showBreakdown = hintSolvedCount > 0 || revealedCount > 0;
     const finishedMessage =
       revealedCount === 0 && hintSolvedCount === 0
-        ? solvedCount === 1
-          ? 'Du hast 1 Aufgabe ganz selbstständig gelöst. Dein Zettelkasten hat sich gemerkt, was schon richtig gut lief!'
-          : `Du hast alle ${formatCount(solvedCount, 'Aufgabe', 'Aufgaben')} ganz selbstständig gelöst. Dein Zettelkasten hat sich gemerkt, was schon richtig gut lief!`
-        : solvedCount > 0
-          ? `Du hast ${formatCount(solvedCount, 'Aufgabe', 'Aufgaben')} selbstständig gelöst${hintSolvedCount > 0 ? ` (davon ${hintSolvedCount} mit Tipp)` : ''}.${revealedCount > 0 ? ` ${formatCount(revealedCount, 'Aufgabe', 'Aufgaben')} mit angesehener Lösung ${pluralize(revealedCount, 'ist', 'sind')} im Zettelkasten zum Wiederholen vorgemerkt.` : ''}`
+        ? solvedWithoutHintCount === 1
+          ? 'Du hast 1 Aufgabe selbst gelöst. Dein Zettelkasten hat sich gemerkt, was schon richtig gut lief!'
+          : `Du hast alle ${formatCount(solvedWithoutHintCount, 'Aufgabe', 'Aufgaben')} selbst gelöst. Dein Zettelkasten hat sich gemerkt, was schon richtig gut lief!`
+        : solvedWithoutHintCount > 0 || hintSolvedCount > 0
+          ? `${
+              solvedWithoutHintCount > 0 && hintSolvedCount > 0
+                ? `Du hast ${formatCount(solvedWithoutHintCount, 'Aufgabe', 'Aufgaben')} selbst gelöst und ${formatCount(hintSolvedCount, 'Aufgabe', 'Aufgaben')} mit Tipp gelöst.`
+                : solvedWithoutHintCount > 0
+                  ? `Du hast ${formatCount(solvedWithoutHintCount, 'Aufgabe', 'Aufgaben')} selbst gelöst.`
+                  : `Du hast ${formatCount(hintSolvedCount, 'Aufgabe', 'Aufgaben')} mit Tipp gelöst.`
+            }${revealedCount > 0 ? ` ${formatCount(revealedCount, 'Aufgabe', 'Aufgaben')} mit angesehener Lösung ${pluralize(revealedCount, 'ist', 'sind')} im Zettelkasten zum Wiederholen vorgemerkt.` : ''}`
           : `Du hast dir ${formatCount(revealedCount, 'Lösung', 'Lösungen')} in Ruhe angeschaut. Dein Zettelkasten merkt sie sich, damit wir sie später noch einmal gemeinsam üben!`;
 
     return (
@@ -1494,13 +1500,9 @@ export function PracticeView({
 
   const playingTitle =
     config.mode === 'free'
-      ? solvedCount > 0 && revealedCount > 0
-        ? `${solvedCount} geschafft · ${revealedCount} angesehen`
-        : solvedCount > 0
-          ? `${solvedCount} geschafft`
-          : revealedCount > 0
-            ? `${formatCount(revealedCount, 'Lösung', 'Lösungen')} angesehen`
-            : 'Freies Üben'
+      ? completedCount > 0
+        ? formatCount(completedCount, 'Aufgabe', 'Aufgaben')
+        : 'Freies Üben'
       : `Aufgabe ${Math.min(completedCount + 1, config.roundSize)} von ${config.roundSize}`;
 
   return (
@@ -1703,6 +1705,8 @@ export function PracticeView({
         moduleTitle={module.title}
         mode={config.mode}
         solvedCount={solvedCount}
+        solvedWithoutHintCount={solvedWithoutHintCount}
+        hintSolvedCount={hintSolvedCount}
         completedCount={completedCount}
         revealedCount={revealedCount}
         roundSize={config.roundSize}

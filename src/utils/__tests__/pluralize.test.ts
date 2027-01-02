@@ -46,58 +46,58 @@ describe('describeTopicCardBadge', () => {
   it('shows "Starten" for unstarted topics and "Weiter" for active topics without cards yet', () => {
     expect(
       describeTopicCardBadge({
-        totalCards: 0,
-        masteredCards: 0,
-        revealedOnlyCards: 0,
+        solvedWithoutHintCards: 0,
+        solvedWithHintCards: 0,
+        revealedCards: 0,
         hasActivePractice: false,
       }),
     ).toBe('Starten');
 
     expect(
       describeTopicCardBadge({
-        totalCards: 0,
-        masteredCards: 0,
-        revealedOnlyCards: 0,
+        solvedWithoutHintCards: 0,
+        solvedWithHintCards: 0,
+        revealedCards: 0,
         hasActivePractice: true,
       }),
     ).toBe('Weiter');
   });
 
-  it('shows progress badges once cards exist', () => {
+  it('uses consistent category labels across all card combinations', () => {
     expect(
       describeTopicCardBadge({
-        totalCards: 3,
-        masteredCards: 2,
-        revealedOnlyCards: 0,
+        solvedWithoutHintCards: 3,
+        solvedWithHintCards: 0,
+        revealedCards: 0,
         hasActivePractice: false,
       }),
-    ).toBe('2 schon sicher');
+    ).toBe('3 selbst gelöst');
 
     expect(
       describeTopicCardBadge({
-        totalCards: 3,
-        masteredCards: 0,
-        revealedOnlyCards: 0,
+        solvedWithoutHintCards: 0,
+        solvedWithHintCards: 1,
+        revealedCards: 1,
         hasActivePractice: false,
       }),
-    ).toBe('3 im Zettelkasten');
+    ).toBe('1 mit Tipp gelöst · 1 Lösung angesehen');
 
     expect(
       describeTopicCardBadge({
-        totalCards: 3,
-        masteredCards: 0,
-        revealedOnlyCards: 1,
+        solvedWithoutHintCards: 2,
+        solvedWithHintCards: 1,
+        revealedCards: 1,
         hasActivePractice: false,
       }),
-    ).toBe('2 geübt · 1 zum Wiederholen');
+    ).toBe('2 selbst gelöst · 1 mit Tipp gelöst · 1 Lösung angesehen');
 
     expect(
       describeTopicCardBadge({
-        totalCards: 2,
-        masteredCards: 0,
-        revealedOnlyCards: 2,
+        solvedWithoutHintCards: 0,
+        solvedWithHintCards: 0,
+        revealedCards: 2,
         hasActivePractice: false,
       }),
-    ).toBe('2 zum Wiederholen');
+    ).toBe('2 Lösungen angesehen');
   });
 });
