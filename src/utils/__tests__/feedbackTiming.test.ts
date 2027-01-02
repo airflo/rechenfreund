@@ -3,7 +3,9 @@ import {
   describeFeedbackAdvanceMode,
   FEEDBACK_ADVANCE_OPTIONS,
   formatAnswerSlotAriaLabel,
+  getDisplayedRoundTaskNumber,
   getFeedbackAdvanceDelayMs,
+  getRoundDotState,
 } from '../feedbackTiming';
 
 describe('feedback advance timing helpers', () => {
@@ -38,5 +40,34 @@ describe('feedback advance timing helpers', () => {
     expect(
       formatAnswerSlotAriaLabel({ operandA: 15, operandB: 3, operator: '÷' }, ''),
     ).toBe('Dein Ergebnis für 15 geteilt durch 3: noch leer');
+  });
+
+  it('keeps the displayed round task number on the just-completed task while feedback is visible', () => {
+    // Active task 1 before answering
+    expect(getDisplayedRoundTaskNumber(0, 10, false)).toBe(1);
+    // Task 1 answered, feedback still visible (manual or auto-delay): must stay on 1
+    expect(getDisplayedRoundTaskNumber(1, 10, true)).toBe(1);
+    // After advancing to task 2: now shows 2
+    expect(getDisplayedRoundTaskNumber(1, 10, false)).toBe(2);
+    // Task 10 (last task) answered, feedback still visible: stays on 10
+    expect(getDisplayedRoundTaskNumber(10, 10, true)).toBe(10);
+  });
+
+  it('keeps round progress dots consistent with the header during feedback and after advancing', () => {
+    // On task 1 before answering: dot 0 is current, dot 1 is upcoming
+    expect(getRoundDotState(0, 0, [], false)).toBe('current');
+    expect(getRoundDotState(1, 0, [], false)).toBe('upcoming');
+
+    // During feedback for task 1: dot 0 is done, dot 1 is NOT yet current
+    expect(getRoundDotState(0, 1, ['solved'], true)).toBe('done');
+    expect(getRoundDotState(1, 1, ['solved'], true)).toBe('upcoming');
+
+    // After advancing to task 2: dot 0 is done, dot 1 becomes current
+    expect(getRoundDotState(0, 1, ['solved'], false)).toBe('done');
+    expect(getRoundDotState(1, 1, ['solved'], false)).toBe('current');
+
+    // Revealed task shows revealed dot and does not advance current dot early
+    expect(getRoundDotState(0, 1, ['revealed-solution'], true)).toBe('revealed');
+    expect(getRoundDotState(1, 1, ['revealed-solution'], true)).toBe('upcoming');
   });
 });

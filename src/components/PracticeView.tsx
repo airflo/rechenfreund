@@ -38,7 +38,9 @@ import {
 import { getWrongAnswerFeedback } from '../utils/feedback';
 import {
   formatAnswerSlotAriaLabel,
+  getDisplayedRoundTaskNumber,
   getFeedbackAdvanceDelayMs,
+  getRoundDotState,
 } from '../utils/feedbackTiming';
 import { pickMessage } from '../utils/messages';
 import { formatCount, formatDueCardsHint, pluralize } from '../utils/pluralize';
@@ -1492,6 +1494,12 @@ export function PracticeView({
         ? 'companion-speech--encourage'
         : '';
 
+  const displayedRoundTaskNumber = getDisplayedRoundTaskNumber(
+    completedCount,
+    config.roundSize,
+    isAdvancing,
+  );
+
   const playingTitle =
     config.mode === 'free'
       ? solvedCount > 0 && revealedCount > 0
@@ -1501,7 +1509,7 @@ export function PracticeView({
           : revealedCount > 0
             ? `${formatCount(revealedCount, 'Lösung', 'Lösungen')} angesehen`
             : 'Freies Üben'
-      : `Aufgabe ${Math.min(completedCount + 1, config.roundSize)} von ${config.roundSize}`;
+      : `Aufgabe ${displayedRoundTaskNumber} von ${config.roundSize}`;
 
   return (
     <div className="practice-playing-shell">
@@ -1536,18 +1544,18 @@ export function PracticeView({
         {config.mode === 'round' && (
           <div className="round-dots" aria-hidden="true">
             {Array.from({ length: config.roundSize }, (_, idx) => {
-              const outcome = roundOutcomes[idx];
+              const dotState = getRoundDotState(idx, completedCount, roundOutcomes, isAdvancing);
               return (
                 <span
                   key={idx}
                   className={`round-dot ${
-                    idx < completedCount
-                      ? outcome === 'revealed-solution'
+                    dotState === 'done'
+                      ? 'round-dot--done'
+                      : dotState === 'revealed'
                         ? 'round-dot--revealed'
-                        : 'round-dot--done'
-                      : idx === completedCount
-                        ? 'round-dot--current'
-                        : ''
+                        : dotState === 'current'
+                          ? 'round-dot--current'
+                          : ''
                   }`}
                 />
               );
