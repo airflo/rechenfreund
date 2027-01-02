@@ -8,6 +8,7 @@ import {
 import { getModuleTitle } from '../modules/registry';
 import { deleteTrainingSession } from '../storage/repository';
 import { AttemptRecord, LearningUnitProgress, LeitnerCard, TrainingSession } from '../storage/schema';
+import { formatOutcomeBreakdown } from '../utils/outcomeLabels';
 import { formatCount, pluralize } from '../utils/pluralize';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -22,25 +23,6 @@ interface AnalyticsViewProps {
 }
 
 const BOX_LABELS = ['Neu / Üben', 'Wächst', 'Gut', 'Sicher', 'Profi'];
-
-function formatSessionBreakdown(
-  solvedTotal: number,
-  solvedWithHint: number,
-  revealedSolution: number,
-): string {
-  const parts: string[] = [];
-  if (solvedTotal > 0) {
-    const base = `${formatCount(solvedTotal, 'Aufgabe', 'Aufgaben')} selbst gelöst`;
-    parts.push(solvedWithHint > 0 ? `${base} (${solvedWithHint} mit Tipp)` : base);
-  }
-  if (revealedSolution > 0) {
-    parts.push(`${formatCount(revealedSolution, 'Lösung', 'Lösungen')} angesehen`);
-  }
-  if (parts.length === 0) {
-    return `${formatCount(0, 'Aufgabe', 'Aufgaben')} selbst gelöst`;
-  }
-  return parts.join(' · ');
-}
 
 export function AnalyticsView({
   cards,
@@ -251,13 +233,11 @@ export function AnalyticsView({
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {boxSummaries.map((summary) => {
-              const solvedCards = Math.max(0, summary.totalCards - summary.revealedOnlyCards);
-              const cardDetail =
-                summary.revealedOnlyCards === 0
-                  ? `${formatCount(summary.totalCards, 'Karte', 'Karten')} · selbst gelöst`
-                  : solvedCards > 0
-                    ? `${formatCount(summary.totalCards, 'Karte', 'Karten')} (${solvedCards} selbst gelöst · ${formatCount(summary.revealedOnlyCards, 'Lösung', 'Lösungen')} angesehen)`
-                    : `${formatCount(summary.totalCards, 'Karte', 'Karten')} (nur ${pluralize(summary.revealedOnlyCards, 'Lösung', 'Lösungen')} angesehen)`;
+              const cardDetail = `${formatCount(summary.totalCards, 'Karte', 'Karten')} (${formatOutcomeBreakdown({
+                solvedWithoutHint: summary.solvedWithoutHintCards,
+                solvedWithHint: summary.solvedWithHintCards,
+                revealedSolution: summary.revealedCards,
+              })})`;
               return (
               <div key={summary.moduleId} className="card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
@@ -332,11 +312,11 @@ export function AnalyticsView({
                     </div>
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                       {formatDate(session.startedAt)} ·{' '}
-                      {formatSessionBreakdown(
-                        sessionSummary.solvedTotal,
-                        sessionSummary.solvedWithHint,
-                        sessionSummary.revealedSolution,
-                      )}
+                      {formatOutcomeBreakdown({
+                        solvedWithoutHint: sessionSummary.solvedWithoutHint,
+                        solvedWithHint: sessionSummary.solvedWithHint,
+                        revealedSolution: sessionSummary.revealedSolution,
+                      })}
                     </div>
                   </div>
                   <button
@@ -360,7 +340,11 @@ export function AnalyticsView({
         title="Trainingseinheit löschen?"
         description={
           sessionToDelete && sessionToDeleteSummary
-            ? `Möchtest du die Einheit „${getModuleTitle(sessionToDelete.moduleId)}“ (${formatSessionBreakdown(sessionToDeleteSummary.solvedTotal, sessionToDeleteSummary.solvedWithHint, sessionToDeleteSummary.revealedSolution)}) wirklich entfernen? Andere Einheiten und Einstellungen bleiben erhalten.`
+            ? `Möchtest du die Einheit „${getModuleTitle(sessionToDelete.moduleId)}“ (${formatOutcomeBreakdown({
+                solvedWithoutHint: sessionToDeleteSummary.solvedWithoutHint,
+                solvedWithHint: sessionToDeleteSummary.solvedWithHint,
+                revealedSolution: sessionToDeleteSummary.revealedSolution,
+              })}) wirklich entfernen? Andere Einheiten und Einstellungen bleiben erhalten.`
             : ''
         }
         confirmLabel="Einheit löschen"

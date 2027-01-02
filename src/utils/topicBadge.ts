@@ -1,32 +1,31 @@
+import { formatOutcomeBreakdown } from './outcomeLabels';
+
 export interface TopicCardProgress {
-  totalCards: number;
-  masteredCards: number;
-  revealedOnlyCards: number;
+  solvedWithoutHintCards: number;
+  solvedWithHintCards: number;
+  revealedCards: number;
   hasActivePractice: boolean;
 }
 
 /**
- * Produces the status badge label on HomeView practice topic cards.
+ * Produces the status badge label on HomeView practice topic cards using the same
+ * three categories as Lernblick ("selbst gelöst", "mit Tipp gelöst", "Lösung angesehen").
  * Unstarted topics show "Starten" (never "Neu starten"); paused topics with
- * no completed cards yet show "Weiter"; topics with progress show their status.
+ * no completed cards yet show "Weiter".
  */
 export function describeTopicCardBadge({
-  totalCards,
-  masteredCards,
-  revealedOnlyCards,
+  solvedWithoutHintCards,
+  solvedWithHintCards,
+  revealedCards,
   hasActivePractice,
 }: TopicCardProgress): string {
-  const solvedCards = Math.max(0, totalCards - revealedOnlyCards);
+  const totalCards = solvedWithoutHintCards + solvedWithHintCards + revealedCards;
   if (totalCards === 0) {
     return hasActivePractice ? 'Weiter' : 'Starten';
   }
-  if (masteredCards > 0) {
-    return `${masteredCards} schon sicher`;
-  }
-  if (solvedCards > 0) {
-    return revealedOnlyCards > 0
-      ? `${solvedCards} geübt · ${revealedOnlyCards} zum Wiederholen`
-      : `${solvedCards} im Zettelkasten`;
-  }
-  return `${revealedOnlyCards} zum Wiederholen`;
+  return formatOutcomeBreakdown({
+    solvedWithoutHint: solvedWithoutHintCards,
+    solvedWithHint: solvedWithHintCards,
+    revealedSolution: revealedCards,
+  });
 }

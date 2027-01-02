@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { CompanionId } from '../storage/schema';
-import { formatCount } from '../utils/pluralize';
+import { formatOutcomeBreakdown } from '../utils/outcomeLabels';
 import { AnimalCompanion } from './AnimalCompanion';
 
 interface PauseDialogProps {
@@ -9,6 +9,8 @@ interface PauseDialogProps {
   moduleTitle: string;
   mode: 'round' | 'free';
   solvedCount: number;
+  solvedWithoutHintCount?: number;
+  hintSolvedCount?: number;
   completedCount?: number;
   revealedCount?: number;
   roundSize?: number;
@@ -27,6 +29,8 @@ export function PauseDialog({
   moduleTitle,
   mode,
   solvedCount,
+  solvedWithoutHintCount,
+  hintSolvedCount = 0,
   completedCount,
   revealedCount = 0,
   roundSize = 10,
@@ -110,16 +114,22 @@ export function PauseDialog({
 
   const progressSteps = completedCount ?? solvedCount;
   const currentStep = Math.min(progressSteps + 1, roundSize);
+  const solvedWithoutHint =
+    solvedWithoutHintCount ?? Math.max(0, solvedCount - hintSolvedCount);
+  const freeSummary = formatOutcomeBreakdown(
+    {
+      solvedWithoutHint,
+      solvedWithHint: hintSolvedCount,
+      revealedSolution: revealedCount,
+    },
+    '',
+  );
   const progressText =
     mode === 'round'
       ? `Du bist gerade bei Aufgabe ${currentStep} von ${roundSize} (${moduleTitle}). Möchtest du die Runde für später pausieren oder jetzt beenden?`
-      : solvedCount > 0 && revealedCount > 0
-        ? `Du hast bisher ${formatCount(solvedCount, 'Aufgabe', 'Aufgaben')} gelöst und ${formatCount(revealedCount, 'Lösung', 'Lösungen')} angesehen (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
-        : solvedCount > 0
-          ? `Du hast bisher ${formatCount(solvedCount, 'Aufgabe', 'Aufgaben')} selbst gelöst (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
-          : revealedCount > 0
-            ? `Du hast dir bisher ${formatCount(revealedCount, 'Lösung', 'Lösungen')} angeschaut (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
-            : `Du übst gerade ${moduleTitle}. Möchtest du für später pausieren oder die Übung beenden?`;
+      : freeSummary
+        ? `Bisher in dieser Übung: ${freeSummary} (${moduleTitle}). Möchtest du für später pausieren oder die Übung beenden?`
+        : `Du übst gerade ${moduleTitle}. Möchtest du für später pausieren oder die Übung beenden?`;
 
   return (
     <dialog
