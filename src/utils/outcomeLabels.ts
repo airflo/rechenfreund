@@ -30,3 +30,12 @@ export function formatOutcomeBreakdown(
   }
   return parts.length > 0 ? parts.join(' · ') : emptyLabel;
 }
+
+/**
+ * Formats the per-module Zettelkasten header line in Lernblick using
+ * "bekannte Aufgabe(n)" instead of the internal Leitner term "Karte(n)".
+ */
+export function formatZettelkastenSummary(counts: OutcomeCounts): string {
+  const total = counts.solvedWithoutHint + counts.solvedWithHint + counts.revealedSolution;
+  return `${formatCount(total, 'bekannte Aufgabe', 'bekannte Aufgaben')} (${formatOutcomeBreakdown(counts)})`;
+}

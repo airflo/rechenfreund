@@ -8,7 +8,7 @@ import {
 import { getModuleTitle } from '../modules/registry';
 import { deleteTrainingSession } from '../storage/repository';
 import { AttemptRecord, LearningUnitProgress, LeitnerCard, TrainingSession } from '../storage/schema';
-import { formatOutcomeBreakdown } from '../utils/outcomeLabels';
+import { formatOutcomeBreakdown, formatZettelkastenSummary } from '../utils/outcomeLabels';
 import { formatCount, pluralize } from '../utils/pluralize';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -233,11 +233,11 @@ export function AnalyticsView({
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {boxSummaries.map((summary) => {
-              const cardDetail = `${formatCount(summary.totalCards, 'Karte', 'Karten')} (${formatOutcomeBreakdown({
+              const cardDetail = formatZettelkastenSummary({
                 solvedWithoutHint: summary.solvedWithoutHintCards,
                 solvedWithHint: summary.solvedWithHintCards,
                 revealedSolution: summary.revealedCards,
-              })})`;
+              });
               return (
               <div key={summary.moduleId} className="card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
