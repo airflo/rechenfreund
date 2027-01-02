@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { summarizeBoxesByModule } from '../../engine/analytics';
 import { classifyCardOutcome } from '../../engine/leitner';
 import { LeitnerCard } from '../../storage/schema';
-import { formatOutcomeBreakdown } from '../outcomeLabels';
+import { formatOutcomeBreakdown, formatZettelkastenSummary } from '../outcomeLabels';
 
 function makeCard(partial: Partial<LeitnerCard> & { taskKey: string }): LeitnerCard {
   return {
@@ -39,6 +39,20 @@ describe('formatOutcomeBreakdown & consistent card classification', () => {
         'Freies Üben',
       ),
     ).toBe('Freies Üben');
+  });
+
+  it('formats Zettelkasten summaries with "bekannte Aufgabe(n)" instead of "Karte(n)"', () => {
+    expect(
+      formatZettelkastenSummary({ solvedWithoutHint: 1, solvedWithHint: 0, revealedSolution: 0 }),
+    ).toBe('1 bekannte Aufgabe (1 selbst gelöst)');
+
+    expect(
+      formatZettelkastenSummary({ solvedWithoutHint: 1, solvedWithHint: 1, revealedSolution: 1 }),
+    ).toBe('3 bekannte Aufgaben (1 selbst gelöst · 1 mit Tipp gelöst · 1 Lösung angesehen)');
+
+    expect(
+      formatZettelkastenSummary({ solvedWithoutHint: 27, solvedWithHint: 0, revealedSolution: 0 }),
+    ).toBe('27 bekannte Aufgaben (27 selbst gelöst)');
   });
 
   it('classifies cards into the same three disjoint categories and keeps sums consistent', () => {

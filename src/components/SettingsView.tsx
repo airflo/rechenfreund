@@ -268,7 +268,7 @@ export function SettingsView({
         title={moduleToReset ? `„${moduleToReset.title}“ zurücksetzen?` : ''}
         description={
           moduleToReset
-            ? `Alle Zettelkasten-Karten, Runden und Häkchen für „${moduleToReset.title}“ werden gelöscht. Alle anderen Mathebereiche bleiben unverändert.`
+            ? `Alle Zettelkasten-Aufgaben, Runden und Häkchen für „${moduleToReset.title}“ werden gelöscht. Alle anderen Mathebereiche bleiben unverändert.`
             : ''
         }
         confirmLabel="Bereich zurücksetzen"

@@ -3,7 +3,7 @@ import { formatCount, formatDueCardsHint, pluralize } from '../pluralize';
 import { describeTopicCardBadge } from '../topicBadge';
 
 describe('pluralize and formatCount', () => {
-  it('handles 0, 1, and >1 correctly for Aufgaben, Lerntage, Reihen, Lösungen, Karten, and Runden', () => {
+  it('handles 0, 1, and >1 correctly for Aufgaben, Lerntage, Reihen, Lösungen, bekannte Aufgaben, and Runden', () => {
     expect(formatCount(0, 'Aufgabe', 'Aufgaben')).toBe('0 Aufgaben');
     expect(formatCount(1, 'Aufgabe', 'Aufgaben')).toBe('1 Aufgabe');
     expect(formatCount(5, 'Aufgabe', 'Aufgaben')).toBe('5 Aufgaben');
@@ -24,9 +24,9 @@ describe('pluralize and formatCount', () => {
     expect(pluralize(1, 'Übungsrunde', 'Übungsrunden')).toBe('Übungsrunde');
     expect(pluralize(4, 'Übungsrunde', 'Übungsrunden')).toBe('Übungsrunden');
 
-    expect(formatCount(0, 'Karte', 'Karten')).toBe('0 Karten');
-    expect(formatCount(1, 'Karte', 'Karten')).toBe('1 Karte');
-    expect(formatCount(7, 'Karte', 'Karten')).toBe('7 Karten');
+    expect(formatCount(0, 'bekannte Aufgabe', 'bekannte Aufgaben')).toBe('0 bekannte Aufgaben');
+    expect(formatCount(1, 'bekannte Aufgabe', 'bekannte Aufgaben')).toBe('1 bekannte Aufgabe');
+    expect(formatCount(7, 'bekannte Aufgabe', 'bekannte Aufgaben')).toBe('7 bekannte Aufgaben');
   });
 
   it('formats Zettelkasten due-cards hint with singular/plural verb agreement', () => {
