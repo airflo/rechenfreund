@@ -324,6 +324,8 @@ export function PracticeView({
       setSlotStatus('default');
       setMood('idle');
       setSpeech(pickMessage('ready', countSoFar));
+      setBurstKey(0);
+      setBurstIntensity('small');
       setIsAdvancing(false);
       setAwaitingManualAdvance(false);
       startTaskTimer(0);
@@ -388,6 +390,8 @@ export function PracticeView({
       if (!module) return;
       exitingSessionRef.current = false;
       clearPendingAdvance();
+      setBurstKey(0);
+      setBurstIntensity('small');
       await saveModuleSettings(module.id, activeConfig);
 
       const now = Date.now();
@@ -469,6 +473,8 @@ export function PracticeView({
       if (!module || !isResumablePracticeState(saved)) return;
       exitingSessionRef.current = false;
       clearPendingAdvance();
+      setBurstKey(0);
+      setBurstIntensity('small');
 
       const normalized = module.normalizeConfig(saved.config);
       const savedCompleted = saved.completedCount ?? saved.solvedCount;
@@ -616,6 +622,8 @@ export function PracticeView({
     if (!configLoaded || !module) return;
 
     if (routeStage === 'setup') {
+      setBurstKey(0);
+      setBurstIntensity('small');
       if (stage === 'playing') {
         pauseTaskTimer();
         const snapshot = buildPausedSnapshot();
@@ -763,6 +771,12 @@ export function PracticeView({
       } | null = null;
       let nextRecentKeys = recentKeysRef.current;
 
+      const delayMs = getFeedbackAdvanceDelayMs(
+        preferences.feedbackAdvanceMode,
+        outcome.revealedSolution,
+      );
+      pendingFinishRef.current = finishedRound;
+
       if (!finishedRound) {
         nextSelection = selectNextTask(module, config, nextCards, recentKeysRef.current);
         nextRecentKeys = [...recentKeysRef.current.slice(-6), nextSelection.task.taskKey];
@@ -776,6 +790,11 @@ export function PracticeView({
       } else {
         exitingSessionRef.current = true;
         pendingNextRef.current = null;
+      }
+
+      if (delayMs === null) {
+        setAwaitingManualAdvance(true);
+        focusElementSafely(submitButtonRef);
       }
 
       const promptStr = `${currentTask.operandA} ${currentTask.operator} ${currentTask.operandB}`;
@@ -856,16 +875,7 @@ export function PracticeView({
         }
       };
 
-      pendingFinishRef.current = finishedRound;
-      const delayMs = getFeedbackAdvanceDelayMs(
-        preferences.feedbackAdvanceMode,
-        outcome.revealedSolution,
-      );
-
-      if (delayMs === null) {
-        setAwaitingManualAdvance(true);
-        focusElementSafely(submitButtonRef);
-      } else {
+      if (delayMs !== null) {
         advanceTimerRef.current = window.setTimeout(() => {
           advanceTimerRef.current = null;
           commitPendingAdvance();
@@ -1083,6 +1093,8 @@ export function PracticeView({
     exitingSessionRef.current = true;
     setPauseDialogOpen(false);
     clearPendingAdvance();
+    setBurstKey(0);
+    setBurstIntensity('small');
     sessionRef.current = null;
     setCurrentTask(null);
     setIsAdvancing(false);
@@ -1470,6 +1482,8 @@ export function PracticeView({
                 type="button"
                 className="btn-secondary"
                 onClick={() => {
+                  setBurstKey(0);
+                  setBurstIntensity('small');
                   setStage('setup');
                   onLeaveRoundToSetup();
                 }}
