@@ -29,12 +29,15 @@ export function FireworksOverlay({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    if (burstKey === 0 || disabled) return;
-
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    if (burstKey === 0 || disabled) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = window.innerWidth;

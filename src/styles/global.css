@@ -602,7 +602,7 @@ button:focus-visible,
   transition: transform 80ms ease, background-color 120ms ease;
 }
 
-.keypad__key:active {
+.keypad__key:not(:disabled):active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 #d7cebe;
 }
@@ -620,8 +620,16 @@ button:focus-visible,
   gap: 6px;
 }
 
+.keypad__key--submit:not(:disabled):active {
+  box-shadow: 0 1px 0 #2b6648;
+}
+
 .keypad__key--submit:disabled {
   opacity: 0.55;
+  box-shadow: 0 2px 0 rgba(43, 102, 72, 0.35);
+  cursor: default;
+  transform: none;
+  transition: none;
 }
 
 .keypad__key--rest {
