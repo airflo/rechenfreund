@@ -1,5 +1,7 @@
 import { PracticeTask } from '../modules/types';
-import { FeedbackAdvanceMode } from '../storage/schema';
+import { AttemptOutcomeKind, FeedbackAdvanceMode } from '../storage/schema';
+
+export type RoundDotState = 'done' | 'revealed' | 'current' | 'upcoming';
 
 export interface FeedbackAdvanceOption {
   value: FeedbackAdvanceMode;
@@ -44,6 +46,40 @@ export function describeFeedbackAdvanceMode(mode: FeedbackAdvanceMode | undefine
     FEEDBACK_ADVANCE_OPTIONS.find((opt) => opt.value === mode)?.hint ??
     FEEDBACK_ADVANCE_OPTIONS[0].hint
   );
+}
+
+/**
+ * Returns the 1-based task number for the round header.
+ * While feedback for the just-completed task is still visible (`isAdvancing`),
+ * keep showing that task's number until the view actually transitions to the next task.
+ */
+export function getDisplayedRoundTaskNumber(
+  completedCount: number,
+  roundSize: number,
+  isAdvancing: boolean,
+): number {
+  const safeRoundSize = Math.max(1, roundSize);
+  const activeIndex = isAdvancing ? Math.max(0, completedCount - 1) : Math.max(0, completedCount);
+  return Math.min(activeIndex + 1, safeRoundSize);
+}
+
+/**
+ * Returns the visual state of a round progress dot so dots stay consistent with the
+ * displayed task number during manual and timed feedback windows.
+ */
+export function getRoundDotState(
+  index: number,
+  completedCount: number,
+  roundOutcomes: readonly AttemptOutcomeKind[],
+  isAdvancing: boolean,
+): RoundDotState {
+  if (index < completedCount) {
+    return roundOutcomes[index] === 'revealed-solution' ? 'revealed' : 'done';
+  }
+  if (!isAdvancing && index === completedCount) {
+    return 'current';
+  }
+  return 'upcoming';
 }
 
 const SPOKEN_OPERATORS: Record<PracticeTask['operator'], string> = {
